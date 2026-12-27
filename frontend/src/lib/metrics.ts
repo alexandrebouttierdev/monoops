@@ -83,24 +83,31 @@ export function seriesByLabel(
   return grouped
 }
 
-export function memoryPercentSeries(
-  used: MetricSample[],
-  total: MetricSample[],
-): Array<{ recordedAt: string; value: number }> {
-  const totals = new Map(total.map((sample) => [sample.recordedAt, sample.value]))
-  return used
-    .map((sample) => {
-      const totalValue = totals.get(sample.recordedAt)
-      if (!totalValue || totalValue <= 0) return null
-      return { recordedAt: sample.recordedAt, value: (sample.value / totalValue) * 100 }
-    })
-    .filter((sample): sample is { recordedAt: string; value: number } => sample !== null)
-    .sort((left, right) => left.recordedAt.localeCompare(right.recordedAt))
-}
-
 export function average(values: number[]): number | null {
   if (values.length === 0) return null
   return values.reduce((sum, value) => sum + value, 0) / values.length
+}
+
+/**
+ * Lowest, mean and highest value of a series. Aggregated samples carry the
+ * real extremes of their interval and weigh as many points as they hold.
+ */
+export function seriesStats(
+  samples: MetricSample[],
+): { min: number; mean: number; max: number } | null {
+  if (samples.length === 0) return null
+  let min = Infinity
+  let max = -Infinity
+  let sum = 0
+  let weight = 0
+  for (const sample of samples) {
+    const count = sample.count ?? 1
+    min = Math.min(min, sample.min ?? sample.value)
+    max = Math.max(max, sample.max ?? sample.value)
+    sum += sample.value * count
+    weight += count
+  }
+  return weight > 0 ? { min, mean: sum / weight, max } : null
 }
 
 export function latestValue(

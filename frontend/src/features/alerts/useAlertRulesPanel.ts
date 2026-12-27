@@ -31,16 +31,14 @@ import { listContainers } from '../../lib/api/monitoring'
 import { canManageAlerts } from '../../lib/roles'
 import { vulnSeverityLabel } from '../../lib/vulnerabilities'
 import { alertRuleSchema, type AlertRuleValues } from '../../schemas/alertRule'
-import { alertsQueryKey } from './queryKeys'
-
-const rulesQueryKey = [...alertsQueryKey, 'rules'] as const
+import { alertRulesQueryKey, alertsQueryKey } from './queryKeys'
 
 /** Logic and view model of the rules tab of AlertsPage; changes are for administrators. */
 export function useAlertRulesPanel() {
   const queryClient = useQueryClient()
   const { user } = useSession()
   const canManage = canManageAlerts(user?.role)
-  const rulesQuery = useQuery({ queryKey: rulesQueryKey, queryFn: listAlertRules })
+  const rulesQuery = useQuery({ queryKey: alertRulesQueryKey, queryFn: listAlertRules })
   const containersQuery = useQuery({
     queryKey: ['containers', false],
     queryFn: () => listContainers(false),

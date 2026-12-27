@@ -61,7 +61,7 @@ Aucune valeur inventée : une donnée absente s'affiche comme indisponible, un m
 
 ### 📊 Supervision
 
-- **Tableau de bord** : CPU, mémoire, swap, stockage, réseau, températures réellement disponibles, synthèse des vulnérabilités.
+- **Tableau de bord** : état général, jauges CPU, mémoire, stockage et température avec les seuils de vos alertes, courbes sur 15 minutes à 7 jours, états des conteneurs Docker, activité, services et vulnérabilités.
 - **Historiques** bruts ou agrégés (1 min, 5 min, 1 h), rétention réglable de 1 à 365 jours (7 par défaut).
 - **Événements** : création, suppression, redémarrage et changement d'état des conteneurs, échec et rétablissement des services.
 
@@ -638,3 +638,4 @@ La première release est `v2.3.0`. Les notes sont générées à partir des comm
 | [Sécurité](docs/SECURITY.md) | Exigences et frontières |
 | [Stratégie de tests](docs/TESTING.md) | Couverture et vérifications manuelles |
 | [Règles de code](docs/CODE_RULES.md) | Go, TypeScript, Git |
+| [Système de design](DESIGN.md) | Jetons, composants, états, accessibilité |

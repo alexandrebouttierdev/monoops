@@ -152,6 +152,17 @@ export function isUnauthenticated(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401 && error.code === 'SESSION_NOT_FOUND'
 }
 
+/**
+ * True when no answer came from the Manager: no network, or a proxy in front
+ * of it answering in its place. An error of the Manager carries a code.
+ */
+export function isUnreachable(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    (error.status === 0 || (error.status >= 500 && error.code === undefined))
+  )
+}
+
 type ErrorBody = {
   error?: {
     code?: string

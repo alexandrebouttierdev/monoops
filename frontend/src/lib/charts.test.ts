@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { buildChartOption } from '../features/containers/useContainerDetailPage'
 import { axisFormatter } from '../features/metrics/useMetricsPage'
-import { axisTooltip, formatTooltipTime, timeAxis, timePoints, tooltipValue } from './charts'
+import {
+  axisTooltip,
+  breakGaps,
+  capacityScale,
+  flowScale,
+  formatTick,
+  formatTooltipTime,
+  historyOption,
+  timeAxis,
+  timePoints,
+  timeTicks,
+  tooltipValue,
+  withAlpha,
+} from './charts'
 import { formatPercent } from './format'
 
 const theme = {
@@ -103,5 +116,107 @@ describe('chart helpers', () => {
     expect(axisFormatter('percent')(0.5)).toBe('0,5 %')
     expect(axisFormatter('celsius')(42.25)).toBe('42,25 °C')
     expect(axisFormatter('count')(12000)).toBe('12\u202f000')
+  })
+})
+
+describe('breakGaps', () => {
+  it('breaks the line where the collection stopped', () => {
+    const points: Array<[number, number]> = [
+      [0, 1],
+      [10, 2],
+      [20, 3],
+      [100, 4],
+      [110, 5],
+    ]
+    expect(breakGaps(points)).toEqual([
+      [0, 1],
+      [10, 2],
+      [20, 3],
+      [30, null],
+      [100, 4],
+      [110, 5],
+    ])
+  })
+
+  it('leaves regular and very short series alone', () => {
+    const late: Array<[number, number]> = [
+      [0, 1],
+      [10, 1],
+      [35, 1],
+    ]
+    expect(breakGaps(late)).toEqual(late)
+    expect(breakGaps([[0, 1]])).toEqual([[0, 1]])
+  })
+})
+
+describe('timeTicks', () => {
+  // Local dates: the expected text does not depend on the time zone.
+  const at = (day: number, hour: number, minute: number) =>
+    new Date(2026, 10, day, hour, minute, 20).getTime()
+  const labels = (from: number, to: number) => timeTicks(from, to).map(formatTick)
+
+  it('gives a few evenly spaced round times', () => {
+    expect(labels(at(25, 13, 24), at(25, 14, 24))).toEqual([
+      '13:30',
+      '13:40',
+      '13:50',
+      '14:00',
+      '14:10',
+      '14:20',
+    ])
+    expect(labels(at(25, 14, 9), at(25, 14, 24))).toEqual(['14:10', '14:15', '14:20'])
+  })
+
+  it('writes the date at midnight', () => {
+    expect(labels(at(24, 14, 24), at(25, 14, 24))).toEqual([
+      '16:00',
+      '20:00',
+      '25/11',
+      '04:00',
+      '08:00',
+      '12:00',
+    ])
+    expect(labels(at(18, 14, 24), at(25, 14, 24))).toHaveLength(7)
+  })
+})
+
+describe('chart scales and colours', () => {
+  it('rounds a capacity axis to about four steps above the total', () => {
+    const gib = 1024 ** 3
+    expect(capacityScale(15.2 * gib)).toEqual({ interval: 4 * gib, max: 16 * gib })
+    expect(capacityScale(64 * gib)).toEqual({ interval: 16 * gib, max: 64 * gib })
+  })
+
+  it('gives a flow a round axis on both sides of zero', () => {
+    expect(flowScale(32e6, 9e6)).toEqual({ interval: 20e6, max: 40e6, min: -20e6 })
+    expect(flowScale(0, 0)).toEqual({ interval: 500, max: 500, min: -500 })
+  })
+
+  it('covers the requested range and leaves a reference out of the tooltip', () => {
+    const option = historyOption(theme, {
+      from: 0,
+      to: 3_600_000,
+      axis: { min: 0, max: 100, interval: 25 },
+      format: (value) => `${value} %`,
+      labelWidth: 48,
+      animate: false,
+      lines: [
+        { name: 'CPU', color: '#78a9ff', points: [[1_800_000, 12]], fill: 'down' },
+        { name: 'Total', color: '#8f8f87', points: [[0, 100]], reference: true },
+      ],
+    })
+    expect(option).toMatchObject({
+      animation: false,
+      xAxis: { min: 0, max: 3_600_000 },
+      yAxis: { min: 0, max: 100, interval: 25 },
+      series: [
+        { name: 'CPU', tooltip: { show: true } },
+        { name: 'Total', tooltip: { show: false }, lineStyle: { type: 'dashed' } },
+      ],
+    })
+  })
+
+  it('gives the canvas a colour with an opacity', () => {
+    expect(withAlpha('#78a9ff', 0.24)).toBe('rgba(120, 169, 255, 0.24)')
   })
 })

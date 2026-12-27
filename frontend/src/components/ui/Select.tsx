@@ -3,15 +3,24 @@ import type { SelectHTMLAttributes } from 'react'
 import { cn } from '../../lib/cn'
 
 type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & {
+  /** Height of the toolbars and of the panel headers. */
+  compact?: boolean
   containerClassName?: string
 }
 
-export function Select({ className, containerClassName, children, ...props }: SelectProps) {
+export function Select({
+  compact = false,
+  className,
+  containerClassName,
+  children,
+  ...props
+}: SelectProps) {
   return (
     <div className={cn('relative inline-flex items-center', containerClassName)}>
       <select
         className={cn(
-          'h-9 w-full appearance-none rounded-lg border border-line bg-card py-0 pl-3 pr-8 text-[13px] text-text-primary outline-none transition-colors hover:border-line-strong focus:border-text-muted',
+          'w-full appearance-none rounded-lg border border-line bg-card py-0 pl-3 pr-8 text-[13px] text-text-primary outline-none transition-colors hover:border-line-strong focus:border-text-muted',
+          compact ? 'h-8' : 'h-9',
           className,
         )}
         {...props}

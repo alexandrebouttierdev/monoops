@@ -67,9 +67,9 @@ export function useChartTheme() {
       theme === 'light'
         ? {
             text: '#4a4a44',
-            muted: '#6b6b64',
+            muted: '#66665f',
             grid: 'rgba(23, 23, 21, 0.07)',
-            axis: '#d2d2ca',
+            axis: '#cfcfc6',
             tooltipBackground: '#ffffff',
             tooltipBorder: '#e4e4de',
             tooltipText: '#171715',
@@ -82,11 +82,11 @@ export function useChartTheme() {
           }
         : {
             text: '#b4b4ab',
-            muted: '#8c8c84',
+            muted: '#8f8f87',
             grid: 'rgba(237, 237, 230, 0.06)',
-            axis: '#34342f',
-            tooltipBackground: '#1d1d1b',
-            tooltipBorder: '#34342f',
+            axis: '#383833',
+            tooltipBackground: '#20201e',
+            tooltipBorder: '#383833',
             tooltipText: '#edede6',
             cpu: '#78a9ff',
             ram: '#f2a65a',

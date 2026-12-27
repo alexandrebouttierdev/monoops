@@ -9,9 +9,11 @@ type ChartProps = {
   height?: number
   className?: string
   label?: string
+  /** Charts of the same group share their crosshair. */
+  group?: string
 }
 
-export function Chart({ option, height = 280, className, label = 'Graphique' }: ChartProps) {
+export function Chart({ option, height = 280, className, label = 'Graphique', group }: ChartProps) {
   return (
     <div
       className={cn('relative w-full', className)}
@@ -27,7 +29,7 @@ export function Chart({ option, height = 280, className, label = 'Graphique' }: 
           />
         }
       >
-        <ECharts option={option} height={height} />
+        <ECharts option={option} height={height} group={group} />
       </Suspense>
     </div>
   )

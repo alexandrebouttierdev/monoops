@@ -14,17 +14,19 @@ const colors: Record<SparklineTone, string> = {
 type SparklineProps = {
   values: number[]
   tone?: SparklineTone
+  /** Fixed scale; without it, the line fills the height between its extremes. */
+  range?: [number, number]
   className?: string
 }
 
-export function Sparkline({ values, tone = 'accent', className }: SparklineProps) {
+export function Sparkline({ values, tone = 'accent', range, className }: SparklineProps) {
   const gradientId = `spark-${useId().replace(/:/g, '')}`
   if (values.length < 2) return null
 
   const width = 100
   const height = 32
-  const minimum = Math.min(...values)
-  const maximum = Math.max(...values)
+  const minimum = range ? range[0] : Math.min(...values)
+  const maximum = range ? range[1] : Math.max(...values)
   const span = maximum - minimum || 1
   const points = values.map((value, index) => {
     const x = (index / (values.length - 1)) * width
@@ -37,7 +39,7 @@ export function Sparkline({ values, tone = 'accent', className }: SparklineProps
 
   return (
     <svg
-      className={cn('h-9 w-full overflow-visible', className)}
+      className={cn('overflow-visible', className ?? 'h-9 w-full')}
       viewBox={`0 0 ${width} ${height}`}
       preserveAspectRatio="none"
       aria-hidden="true"

@@ -1,5 +1,10 @@
 const decimalFormat = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 })
 const integerFormat = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 })
+const dayFormat = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' })
+const loadFormat = new Intl.NumberFormat('fr-FR', {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+})
 const relativeFormat = new Intl.RelativeTimeFormat('fr-FR', { numeric: 'auto' })
 const dateTimeFormat = new Intl.DateTimeFormat('fr-FR', {
   dateStyle: 'medium',
@@ -56,6 +61,25 @@ export function formatRate(value: number | null | undefined): string {
   return formatBytes(value, { perSecond: true })
 }
 
+/** A flow in bits per second, decimal multiples: "11,7 Mbit/s". */
+export function formatBits(bitsPerSecond: number | null | undefined): string {
+  if (bitsPerSecond == null || !Number.isFinite(bitsPerSecond)) return '—'
+  const units = ['bit/s', 'Kbit/s', 'Mbit/s', 'Gbit/s']
+  const magnitude = Math.abs(bitsPerSecond)
+  const exponent =
+    magnitude < 1000 ? 0 : Math.min(Math.floor(Math.log10(magnitude) / 3), units.length - 1)
+  const scaled = bitsPerSecond / 1000 ** exponent
+  const digits = exponent === 0 || Math.abs(scaled) >= 100 ? 0 : 1
+  return `${formatNumber(scaled, digits)} ${units[exponent]}`
+}
+
+/** A change of size with its sign, "stable" under 10 Mio. */
+export function formatSizeChange(bytes: number | null | undefined): string {
+  if (bytes == null || !Number.isFinite(bytes)) return '—'
+  if (Math.abs(bytes) < 10 * 1024 ** 2) return 'stable'
+  return `${bytes > 0 ? '+' : '−'}${formatBytes(Math.abs(bytes))}`
+}
+
 export function formatUptime(seconds: number | null | undefined): string {
   if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return '—'
   const total = Math.floor(seconds)
@@ -69,6 +93,13 @@ export function formatUptime(seconds: number | null | undefined): string {
   if (hours > 0) return `${hours} h ${String(minutes).padStart(2, '0')} min`
   if (minutes > 0) return `${minutes} min`
   return '< 1 min'
+}
+
+/** Uptime to the hour past a day: "23 j 04 h". */
+export function formatUptimeShort(seconds: number | null | undefined): string {
+  return seconds != null && seconds >= 86_400
+    ? formatUptime(seconds).replace(/ \d+ min$/, '')
+    : formatUptime(seconds)
 }
 
 export function formatRelativeTime(value: string | null | undefined): string {
@@ -85,6 +116,18 @@ export function formatRelativeTime(value: string | null | undefined): string {
   if (absolute < 31_536_000)
     return relativeFormat.format(Math.round(deltaSeconds / 2_592_000), 'month')
   return relativeFormat.format(Math.round(deltaSeconds / 31_536_000), 'year')
+}
+
+/** Day and month: "4 déc.". */
+export function formatDay(value: string | null | undefined): string {
+  if (!value) return '—'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '—' : dayFormat.format(date)
+}
+
+/** Load average, always two decimals: "0,69". */
+export function formatLoad(value: number | null | undefined): string {
+  return value == null || !Number.isFinite(value) ? '—' : loadFormat.format(value)
 }
 
 export function formatDateTime(value: string | Date | null | undefined): string {

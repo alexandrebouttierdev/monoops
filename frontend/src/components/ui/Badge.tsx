@@ -5,11 +5,11 @@ export type BadgeTone = 'neutral' | 'success' | 'warning' | 'danger' | 'accent' 
 
 const tones: Record<BadgeTone, string> = {
   neutral: 'bg-elevated text-text-secondary',
-  success: 'bg-success/12 text-success',
-  warning: 'bg-warning/12 text-warning',
-  danger: 'bg-danger/12 text-danger',
+  success: 'bg-success/12 text-success-ink',
+  warning: 'bg-warning/12 text-warning-ink',
+  danger: 'bg-danger/12 text-danger-ink',
   accent: 'bg-accent/10 text-text-primary',
-  info: 'bg-info/12 text-info',
+  info: 'bg-info/12 text-info-ink',
 }
 
 type BadgeProps = {

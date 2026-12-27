@@ -50,6 +50,79 @@ export function isErrorState(state: string | null | undefined): boolean {
   return state === 'restarting' || state === 'dead' || state === 'paused'
 }
 
+/** Result of the image's health check, read from Docker's status text. */
+export type ContainerHealth = 'healthy' | 'unhealthy' | 'starting'
+
+export function containerHealth(status: string | null | undefined): ContainerHealth | null {
+  if (!status) return null
+  if (status.includes('(healthy)')) return 'healthy'
+  if (status.includes('(unhealthy)')) return 'unhealthy'
+  return status.includes('(health: starting)') ? 'starting' : null
+}
+
+/** Exit code of a stopped container, from "Exited (1) 2 days ago". */
+export function exitCode(status: string | null | undefined): number | null {
+  const match = /^Exited \((\d+)\)/.exec(status ?? '')
+  return match ? Number(match[1]) : null
+}
+
+type ObservedContainer = { name: string; state: string; status: string }
+
+/** A state that needs a look: unstable, or running with a failing check. */
+export function needsAttention(container: Pick<ObservedContainer, 'state' | 'status'>): boolean {
+  return isErrorState(container.state) || containerHealth(container.status) === 'unhealthy'
+}
+
+/** What the state alone does not say: health check or exit code. */
+export function containerStateDetail(container: Pick<ObservedContainer, 'state' | 'status'>) {
+  const health = containerHealth(container.status)
+  if (isRunning(container.state) && health)
+    return {
+      healthy: 'contrôle de santé réussi',
+      unhealthy: 'contrôle de santé en échec',
+      starting: 'contrôle de santé en cours',
+    }[health]
+  const code = exitCode(container.status)
+  return code === null ? null : `code de sortie ${code}`
+}
+
+const stateOrder = ['running', 'restarting', 'paused', 'dead', 'removing', 'created', 'exited']
+
+const countLabels: Record<string, [string, string]> = {
+  running: ['en ligne', 'en ligne'],
+  restarting: ['en redémarrage', 'en redémarrage'],
+  paused: ['en pause', 'en pause'],
+  dead: ['hors service', 'hors service'],
+  removing: ['en suppression', 'en suppression'],
+  created: ['créé, jamais démarré', 'créés, jamais démarrés'],
+  exited: ['arrêté', 'arrêtés'],
+}
+
+/** Containers per state, in a fixed order, without the empty states. */
+export function containerStateCounts(containers: Array<Pick<ObservedContainer, 'state'>>) {
+  const counts = new Map<string, number>()
+  for (const { state } of containers) counts.set(state, (counts.get(state) ?? 0) + 1)
+  const rank = (state: string) => {
+    const index = stateOrder.indexOf(state)
+    return index === -1 ? stateOrder.length : index
+  }
+  return Array.from(counts, ([state, count]) => ({
+    state,
+    count,
+    label: countLabels[state]?.[count > 1 ? 1 : 0] ?? containerStateLabel(state),
+    tone: containerStateTone(state),
+  })).sort((left, right) => rank(left.state) - rank(right.state))
+}
+
+/** Containers to check first, then running, then stopped; by name in each. */
+export function byAttention<T extends ObservedContainer>(containers: T[]): T[] {
+  const rank = (container: T) =>
+    needsAttention(container) ? 0 : isRunning(container.state) ? 1 : 2
+  return [...containers].sort(
+    (left, right) => rank(left) - rank(right) || left.name.localeCompare(right.name),
+  )
+}
+
 type RecordValue = Record<string, unknown>
 
 function field(record: RecordValue, ...keys: string[]): unknown {

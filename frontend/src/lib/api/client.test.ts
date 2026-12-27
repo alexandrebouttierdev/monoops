@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ApiError, errorMessages, isUnauthenticated, requestJSON } from './client'
+import { ApiError, errorMessages, isUnauthenticated, isUnreachable, requestJSON } from './client'
 
 function mockFetch(status: number, body: unknown) {
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify(body), { status })))
@@ -35,5 +35,24 @@ describe('isUnauthenticated', () => {
     expect(isUnauthenticated(new ApiError(401, '', 'INVALID_CREDENTIALS'))).toBe(false)
     expect(isUnauthenticated(new ApiError(503, '', 'AUTH_UNAVAILABLE'))).toBe(false)
     expect(isUnauthenticated(new Error('boom'))).toBe(false)
+  })
+})
+
+describe('isUnreachable', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const failure = () => requestJSON('/api/v1/host').catch((caught: unknown) => caught)
+
+  it('is true without any answer from the Manager', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+    expect(isUnreachable(await failure())).toBe(true)
+    // A reverse proxy answering in place of a stopped Manager.
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('Bad Gateway', { status: 502 })))
+    expect(isUnreachable(await failure())).toBe(true)
+  })
+
+  it('is false when the Manager answers with an error', async () => {
+    mockFetch(500, { error: { code: 'INTERNAL', message: 'x' } })
+    expect(isUnreachable(await failure())).toBe(false)
+    expect(isUnreachable(null)).toBe(false)
   })
 })

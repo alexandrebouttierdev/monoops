@@ -5,6 +5,7 @@
   --color-surface: var(--app-surface);
   --color-card: var(--app-card);
   --color-elevated: var(--app-elevated);
+  --color-inset: var(--app-inset);
   --color-line: var(--app-line);
   --color-line-strong: var(--app-line-strong);
   --color-text-primary: var(--app-text-primary);
@@ -16,6 +17,11 @@
   --color-warning: var(--app-warning);
   --color-danger: var(--app-danger);
   --color-info: var(--app-info);
+  /* The state colours as text on their own tint, where the plain ones are too pale. */
+  --color-success-ink: var(--app-success-ink);
+  --color-warning-ink: var(--app-warning-ink);
+  --color-danger-ink: var(--app-danger-ink);
+  --color-info-ink: var(--app-info-ink);
   --color-cpu: var(--app-cpu);
   --color-ram: var(--app-ram);
   --color-net: var(--app-net);
@@ -28,6 +34,14 @@
   --radius-md: 7px;
   --radius-lg: 10px;
   --radius-xl: 12px;
+  --radius-2xl: 14px;
+
+  /* Only the instrument panel is raised; menus and tooltips use shadow-overlay. */
+  --shadow-panel: var(--app-shadow-panel);
+  --shadow-overlay: var(--app-shadow-overlay);
+
+  /* The needle of a gauge: quick start, soft landing. */
+  --ease-dial: cubic-bezier(0.22, 0.8, 0.3, 1);
 
   --text-2xs: 10px;
   --text-2xs--line-height: 14px;
@@ -36,44 +50,58 @@
 :root {
   --app-background: #0e0e0d;
   --app-surface: #121211;
-  --app-card: #141413;
-  --app-elevated: #1d1d1b;
+  --app-card: #171716;
+  --app-elevated: #20201e;
+  --app-inset: #111110;
   --app-line: #262624;
-  --app-line-strong: #34342f;
+  --app-line-strong: #383833;
   --app-text-primary: #edede6;
   --app-text-secondary: #b4b4ab;
-  --app-text-muted: #8c8c84;
+  --app-text-muted: #8f8f87;
   --app-accent: #edede6;
   --app-on-accent: #0e0e0d;
   --app-success: #52c48d;
   --app-warning: #e8b85a;
   --app-danger: #f26b5e;
   --app-info: #78a9ff;
+  --app-success-ink: #52c48d;
+  --app-warning-ink: #e8b85a;
+  --app-danger-ink: #f26b5e;
+  --app-info-ink: #78a9ff;
   --app-cpu: #78a9ff;
   --app-ram: #f2a65a;
   --app-net: #7cc4c0;
+  --app-shadow-panel: inset 0 1px 0 rgb(255 255 255 / 0.03), 0 1px 3px rgb(0 0 0 / 0.24);
+  --app-shadow-overlay: 0 12px 32px rgb(0 0 0 / 0.45);
   color-scheme: dark;
 }
 
 [data-theme='light'] {
-  --app-background: #f6f6f3;
-  --app-surface: #fbfbf9;
+  --app-background: #f4f4f0;
+  --app-surface: #fafaf7;
   --app-card: #ffffff;
-  --app-elevated: #efefeb;
+  --app-elevated: #ecece7;
+  --app-inset: #f7f7f4;
   --app-line: #e4e4de;
-  --app-line-strong: #d2d2ca;
+  --app-line-strong: #cfcfc6;
   --app-text-primary: #171715;
   --app-text-secondary: #4a4a44;
-  --app-text-muted: #6b6b64;
+  --app-text-muted: #66665f;
   --app-accent: #171715;
   --app-on-accent: #ffffff;
   --app-success: #1e7f4f;
   --app-warning: #9a6500;
   --app-danger: #c8372d;
   --app-info: #2458c6;
+  --app-success-ink: #1d6a43;
+  --app-warning-ink: #805504;
+  --app-danger-ink: #a53128;
+  --app-info-ink: #214ba3;
   --app-cpu: #2458c6;
   --app-ram: #c2610f;
   --app-net: #0f766e;
+  --app-shadow-panel: 0 1px 2px rgb(23 23 21 / 0.06);
+  --app-shadow-overlay: 0 12px 32px rgb(23 23 21 / 0.14);
   color-scheme: light;
 }
 
@@ -94,6 +122,17 @@
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+  }
+
+  /* Nothing moves for who asked the system for less motion. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
   }
 
   ::selection {
@@ -139,6 +178,13 @@
     opacity: 1;
     transform: translateY(0);
   }
+}
+
+/* Menu opened with the popover attribute, under the right edge of the header. */
+@utility menu-popover {
+  position: fixed;
+  inset: 3.75rem 1rem auto auto;
+  margin: 0;
 }
 
 @utility animate-toast-in {

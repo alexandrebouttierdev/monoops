@@ -22,9 +22,12 @@ L'installation doit rester légère : un binaire, un fichier de base et le proxy
 ## 3. Fonctionnalités
 
 ### Tableau de bord
-- Résumé de l'état et de la fraîcheur des données de l'hôte.
-- Ressources CPU, mémoire, swap, stockage, réseau et températures réellement disponibles.
-- Nombre de conteneurs Docker par état et indicateurs agrégés utiles.
+- État général de la machine, déduit de l'accès au Manager, des collecteurs, des alertes ouvertes, des conteneurs et des ressources au niveau critique sans règle d'alerte ; âge des données toujours visible.
+- Ressources CPU, mémoire, swap, stockage, réseau et températures réellement disponibles. Les jauges montrent les seuils des règles d'alerte activées ; sans règle, les repères 80 et 90 %.
+- Historique du processeur, de la mémoire, du réseau et des volumes, sur les seules périodes que la rétention couvre (15 min à 7 j).
+- États des conteneurs Docker : répartition par état, puis chaque conteneur, ceux à vérifier (redémarrage en cours, pause, hors service, contrôle de santé en échec) en premier.
+- Activité des 24 dernières heures (alertes et événements), services systemd en échec, synthèse des vulnérabilités.
+- Images Snap (`/dev/loop*` montées sous `/snap`), en lecture seule et toujours pleines, exclues des totaux de stockage du tableau de bord ; leur nombre est indiqué et la page Stockage les liste.
 - Signaler explicitement les données indisponibles ou périmées ; aucune valeur fictive.
 
 ### Machine

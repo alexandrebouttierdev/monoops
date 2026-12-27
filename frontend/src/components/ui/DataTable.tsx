@@ -8,8 +8,12 @@ type TableProps = {
 }
 
 export function Table({ children, className, minWidthClassName = 'min-w-[760px]' }: TableProps) {
+  // `relative` keeps the visually hidden cells inside the scrolling area: without
+  // it, they widen the page.
   return (
-    <div className={cn('overflow-x-auto rounded-lg border border-line bg-card', className)}>
+    <div
+      className={cn('relative overflow-x-auto rounded-lg border border-line bg-card', className)}
+    >
       <table className={cn('w-full border-collapse text-left text-sm', minWidthClassName)}>
         {children}
       </table>

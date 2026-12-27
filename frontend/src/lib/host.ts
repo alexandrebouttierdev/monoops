@@ -14,6 +14,8 @@ export type FilesystemEntry = {
 export type FilesystemSummary = {
   /** One entry per mountpoint. */
   entries: FilesystemEntry[]
+  /** One entry per distinct volume, whatever the number of its mountpoints. */
+  distinct: FilesystemEntry[]
   /** Distinct volumes: totals below count each of them once. */
   volumes: number
   total: number
@@ -55,12 +57,59 @@ export function filesystemSummary(samples: MetricSample[]): FilesystemSummary {
 
   return {
     entries,
+    distinct,
     volumes: distinct.length,
     total,
     used: usedTotal,
     available: availableTotal,
     percent: total > 0 ? (usedTotal / total) * 100 : null,
   }
+}
+
+/**
+ * Snap mounts each application as a read-only image that is full by design:
+ * counted as volumes, they would hide the real disks.
+ */
+export function isSnapImage(labels: Record<string, string> | null): boolean {
+  const mountpoint = labels?.mountpoint ?? ''
+  return (
+    (labels?.device ?? '').startsWith('/dev/loop') &&
+    (mountpoint.startsWith('/snap/') || mountpoint.startsWith('/var/lib/snapd/snap/'))
+  )
+}
+
+/** The samples without those of Snap images, and how many images were left out. */
+export function withoutSnapImages(samples: MetricSample[]): {
+  samples: MetricSample[]
+  ignored: number
+} {
+  const ignored = new Set<string>()
+  const kept = samples.filter((sample) => {
+    if (!sample.name.startsWith('filesystem.') || !isSnapImage(sample.labels)) return true
+    ignored.add(sample.labels?.mountpoint ?? '')
+    return false
+  })
+  return { samples: kept, ignored: ignored.size }
+}
+
+/** Temperature sensors, hottest first. */
+export function temperatureSensors(
+  samples: MetricSample[],
+): Array<{ name: string; value: number }> {
+  return Array.from(latestGrouped(samples, 'temperature.celsius', 'sensor'), ([name, sample]) => ({
+    name,
+    value: sample.value,
+  })).sort((left, right) => right.value - left.value)
+}
+
+/** Busiest logical core, from the per-core CPU samples. */
+export function busiestCore(samples: MetricSample[]): { core: string; percent: number } | null {
+  let busiest: { core: string; percent: number } | null = null
+  for (const [core, sample] of latestGrouped(samples, 'cpu.percent', 'core')) {
+    if (core === 'all' || core === 'global') continue
+    if (!busiest || sample.value > busiest.percent) busiest = { core, percent: sample.value }
+  }
+  return busiest
 }
 
 export type InterfaceEntry = {

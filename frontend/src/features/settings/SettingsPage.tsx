@@ -390,7 +390,7 @@ function ThemeChoice({
           'flex h-10 w-10 shrink-0 items-center justify-center rounded-md border',
           theme === 'dark'
             ? 'border-line-strong bg-[#0e0e0d] text-[#edede6]'
-            : 'border-[#e4e4de] bg-[#f6f6f3] text-[#171715]',
+            : 'border-[#e4e4de] bg-[#f4f4f0] text-[#171715]',
         )}
       >
         {theme === 'dark' ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}

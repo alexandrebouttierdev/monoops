@@ -13,15 +13,22 @@ const textStyle = { fontFamily: "'Instrument Sans Variable', ui-sans-serif, syst
 interface MetricsChartProps {
   option: EChartsOption
   height?: number
+  /** Charts of the same group share their crosshair. */
+  group?: string
 }
 
-export default function MetricsChart({ option, height = 280 }: MetricsChartProps) {
+export default function MetricsChart({ option, height = 280, group }: MetricsChartProps) {
   return (
     <ReactEChartsCore
       echarts={echarts}
       option={{ textStyle, ...option }}
       style={{ height, width: '100%' }}
       opts={{ renderer: 'canvas' }}
+      onChartReady={(chart) => {
+        if (!group) return
+        chart.group = group
+        echarts.connect(group)
+      }}
     />
   )
 }

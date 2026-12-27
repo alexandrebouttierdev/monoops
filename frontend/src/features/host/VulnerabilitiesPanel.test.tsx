@@ -12,7 +12,7 @@ import {
   type VulnerabilitySummary,
 } from '../../lib/api/vulnerabilities'
 import { RefreshProvider } from '../../lib/refresh'
-import { VulnerabilitiesCard } from '../dashboard/VulnerabilitiesCard'
+import { VulnerabilitiesSummary } from '../dashboard/VulnerabilitiesSummary'
 import { VulnerabilitiesPanel } from './VulnerabilitiesPanel'
 
 vi.mock('../../lib/api/vulnerabilities', () => ({
@@ -322,12 +322,12 @@ describe('VulnerabilitiesPanel remediation', () => {
   })
 })
 
-describe('VulnerabilitiesCard', () => {
+describe('VulnerabilitiesSummary', () => {
   afterEach(() => vi.clearAllMocks())
 
   it('sums up the vulnerabilities on the dashboard', async () => {
     vi.mocked(getVulnerabilitySummary).mockResolvedValue(summary({}))
-    renderWith(<VulnerabilitiesCard />)
+    renderWith(<VulnerabilitiesSummary />)
     expect(await screen.findByText('CVE-2026-1000')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /Voir les 2 vulnérabilités/ })).toHaveAttribute(
       'href',
@@ -339,7 +339,7 @@ describe('VulnerabilitiesCard', () => {
     vi.mocked(getVulnerabilitySummary).mockResolvedValue(
       summary({ total: 0, totals: { ...totals, critical: 0, high: 0 }, recent: [] }),
     )
-    renderWith(<VulnerabilitiesCard />)
+    renderWith(<VulnerabilitiesSummary />)
     expect(
       await screen.findByText('Aucune vulnérabilité connue dans les paquets.'),
     ).toBeInTheDocument()

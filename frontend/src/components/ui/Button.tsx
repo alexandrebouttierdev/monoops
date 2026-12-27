@@ -9,7 +9,7 @@ const variants: Record<ButtonVariant, string> = {
   primary: 'border border-transparent bg-accent font-semibold text-on-accent hover:bg-accent/85',
   secondary: 'border border-line-strong bg-card text-text-primary hover:bg-elevated',
   ghost: 'border border-transparent text-text-secondary hover:bg-elevated hover:text-text-primary',
-  danger: 'border border-transparent bg-danger/12 text-danger hover:bg-danger/20',
+  danger: 'border border-transparent bg-danger/12 text-danger-ink hover:bg-danger/20',
 }
 
 const sizes: Record<ButtonSize, string> = {

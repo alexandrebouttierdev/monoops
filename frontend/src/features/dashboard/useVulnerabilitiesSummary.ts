@@ -7,7 +7,7 @@ import { scanStatus, vulnSeverityLabel, vulnSeverityTone } from '../../lib/vulne
 import { vulnerabilitiesQueryKey } from '../host/useVulnerabilitiesPanel'
 
 /** View model of the vulnerabilities section of the overview page. */
-export function useVulnerabilitiesCard() {
+export function useVulnerabilitiesSummary() {
   const refreshInterval = useRefreshInterval()
   const query = useQuery({
     queryKey: [...vulnerabilitiesQueryKey, 'summary'],
