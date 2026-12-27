@@ -566,7 +566,7 @@ sudo systemctl start monoops
 
 ## Développement
 
-**Prérequis** : Go `1.26.11` ou plus récent, Node.js 22 et npm. Docker Engine est optionnel : sans lui, la collecte Docker est simplement indisponible.
+**Prérequis** : Go `1.26.12` ou plus récent, Node.js 22 et npm. Docker Engine est optionnel : sans lui, la collecte Docker est simplement indisponible.
 
 ```bash
 cp .env.example .env          # MONOOPS_ADMIN_PASSWORD vide : admin / admin, changement imposé

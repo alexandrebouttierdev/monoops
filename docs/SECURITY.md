@@ -73,7 +73,12 @@ Premier audit complet, 24 novembre 2026 : GO-2026-6859 (`net/http` de Go 1.26.10
 
 GO-2026-5932 (`golang.org/x/crypto` v0.58.0, paquet `openpgp` non maintenu, non atteignable : seul `argon2` est importé) corrigé le 25 novembre 2026 en passant à v0.59.0, publiée le 11 novembre, dès qu'elle a respecté la règle des deux semaines.
 
-Dernier audit, 25 novembre 2026 (`scripts/audit.sh`) : `npm audit` et `npm audit --omit=dev`, OSV-Scanner et `govulncheck` réussis, aucun avis en attente. Le workflow « Audit » le relance à chaque push, chaque pull request et chaque lundi, et la release l'exige.
+Avis corrigés le 27 décembre 2026, par des versions publiées depuis au moins deux semaines :
+
+- GO-2026-7037, GO-2026-7039, GO-2026-7049, GO-2026-7051 et GO-2026-7052 (bibliothèque standard de Go 1.26.11 : `net/http`, `net/http/httputil`, `mime/multipart` ; consommation excessive de mémoire ou de processeur, connexion HTTP/2 réutilisée à tort derrière un proxy HTTPS), corrigés en passant à Go 1.26.12. `govulncheck` en signalait au moins un comme atteignable dans le workflow « Audit ». `golang.org/x/net`, visé par les deux derniers, n'est pas compilé dans MonoOps.
+- GHSA-ghv9-86vm-4v8m (critique), GHSA-m6qr-m48x-3xhh et GHSA-w3gc-668g-rf8f (élevées) de `cross-spawn` 7.0.6, sous Windows seulement, corrigés en passant à 7.1.2 ; GHSA-3924-r96c-gp9w (faible) de `minimatch` 11.0.9, corrigé en passant à 11.0.13. Les deux paquets ne servent qu'à ESLint et ne sont pas livrés.
+
+Dernier audit, 27 décembre 2026 : `npm audit`, `npm audit --omit=dev` et OSV-Scanner réussis, aucun avis en attente ; `govulncheck` non exécuté sur le poste de développement (outil absent), à confirmer par le workflow « Audit ». Celui-ci relance les quatre contrôles à chaque push, chaque pull request et chaque lundi, et la release les exige.
 
 ## Système et déploiement
 
