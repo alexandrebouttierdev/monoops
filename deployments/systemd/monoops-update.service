@@ -1,0 +1,59 @@
+# MonoOps: installs the release confirmed by an administrator
+# (SPEC_ADMINISTRATION.md § 8 quater). Started only by the Manager over
+# D-Bus, allowed by deployments/polkit/50-monoops-update.rules; never
+# enabled.
+#
+# monoops-updater takes no argument. It reads the confirmed version in
+# /var/lib/monoops-update/request, accepts only the latest release of the
+# repository compiled in, checks its signature, saves the installed version
+# with its database in /var/lib/monoops-update/previous, then runs the
+# install.sh of the release. A version that does not start is replaced by
+# the saved one.
+#
+# It runs as root to replace the programs, the units and the interface. It
+# can write only where install.sh does; the rest of the system is read-only.
+[Unit]
+Description=MonoOps update
+Documentation=https://github.com/alexandrebouttierdev/monoops
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/monoops-updater
+# monoops.service is configured there: the database and the address may be
+# set by variables. The programs started by the updater do not receive them.
+EnvironmentFile=-/etc/monoops/manager.env
+TimeoutStartSec=60min
+# A started installation is rolled back when the unit is stopped: only the
+# updater receives SIGTERM, and it has this long to finish.
+TimeoutStopSec=10min
+KillMode=mixed
+UMask=0022
+ProtectSystem=strict
+ReadWritePaths=/etc /opt /usr/local/bin /usr/lib/tmpfiles.d /var
+NoNewPrivileges=true
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictNamespaces=true
+RestrictRealtime=true
+LockPersonality=true
+# RestrictSUIDSGID= is left out on purpose: the exchange directories of
+# deployments/tmpfiles/ carry the setgid bit.
+#
+# Network for GitHub and the local health check; AF_NETLINK for useradd.
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+# Replace files of any owner, restore their owner and mode, create the
+# system accounts: nothing else.
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH CAP_DAC_OVERRIDE CAP_CHOWN CAP_FOWNER CAP_FSETID CAP_AUDIT_WRITE
+AmbientCapabilities=
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM

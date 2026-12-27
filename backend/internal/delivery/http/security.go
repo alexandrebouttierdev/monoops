@@ -4,7 +4,9 @@ import (
 	"encoding/csv"
 	"errors"
 	"fmt"
+	"net"
 	"net/http"
+	"net/netip"
 	"strconv"
 	"strings"
 	"time"
@@ -33,17 +35,39 @@ func currentSession(r *http.Request) (domain.Session, bool) {
 }
 
 // allowedNetworks refuses clients outside the networks of the security
-// policy. /health stays reachable for the local supervision.
+// policy. /health stays reachable for the local supervision, and the
+// detailed health for the machine itself: monoops-updater reads it after an
+// update, whatever the policy.
 func allowedNetworks(security *usecase.SecurityUsecase) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if security != nil && r.URL.Path != "/health" && !security.AllowsAddress(clientIP(r)) {
+			exempt := r.URL.Path == "/health" || (r.URL.Path == "/api/v1/health" && fromThisMachine(r))
+			if security != nil && !exempt && !security.AllowsAddress(clientIP(r)) {
 				writeError(w, r, http.StatusForbidden, "NETWORK_NOT_ALLOWED", "The client address is not allowed.")
 				return
 			}
 			next.ServeHTTP(w, r)
 		})
 	}
+}
+
+// fromThisMachine reports a connection opened on the machine itself: from
+// the loopback, or from the very address it reached.
+func fromThisMachine(r *http.Request) bool {
+	client, err := netip.ParseAddrPort(r.RemoteAddr)
+	if err != nil {
+		return false
+	}
+	address := client.Addr().Unmap()
+	if address.IsLoopback() {
+		return true
+	}
+	local, ok := r.Context().Value(http.LocalAddrContextKey).(net.Addr)
+	if !ok {
+		return false
+	}
+	server, err := netip.ParseAddrPort(local.String())
+	return err == nil && server.Addr().Unmap() == address
 }
 
 type sessionDTO struct {

@@ -21,7 +21,7 @@ for arch in amd64 arm64; do
   name="monoops_${version}_linux_${arch}"
   dir="$stage/$name"
   mkdir -p "$dir/bin" "$dir/frontend"
-  for command in manager docker-proxy backup-runner; do
+  for command in manager docker-proxy backup-runner updater; do
     # The Manager is the product itself: its binary is plain "monoops".
     binary="monoops-$command"
     [[ "$command" == manager ]] && binary=monoops
@@ -32,6 +32,8 @@ for arch in amd64 arm64; do
   done
   cp -R "$root/frontend/dist" "$dir/frontend/dist"
   cp -R "$root/deployments" "$dir/deployments"
+  # monoops-updater installs a release with the script it contains.
+  install -m 0755 "$root/install.sh" "$dir/install.sh"
   cp "$root/README.md" "$dir/"
   tar -C "$stage" --owner=0 --group=0 --numeric-owner -czf "$out/$name.tar.gz" "$name"
 done

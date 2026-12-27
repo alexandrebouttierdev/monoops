@@ -42,6 +42,8 @@ const (
 	// PermManageBackups covers the repository, the sources, the
 	// exclusions and the schedule.
 	PermManageBackups Permission = "backups:manage"
+	// PermManageUpdates covers checking for a release and installing it.
+	PermManageUpdates Permission = "updates:manage"
 )
 
 // rolePermissions is the single source of the role policy.
@@ -55,6 +57,7 @@ var rolePermissions = map[Role]map[Permission]bool{
 		PermManageSettings: true, PermManageUsers: true, PermManagePower: true, PermViewAudit: true,
 		PermOperateAlerts: true, PermManageAlerts: true, PermScanVulnerabilities: true, PermManageServices: true,
 		PermRunBackups: true, PermManageBackups: true, PermManageContainers: true, PermManageSystem: true,
+		PermManageUpdates: true,
 	},
 }
 

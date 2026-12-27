@@ -8,7 +8,7 @@ func TestConfigValidateCollectionBounds(t *testing.T) {
 		SystemIntervalSeconds: 10, DockerStatsIntervalSeconds: 15,
 		DockerDiscoveryIntervalSeconds: 30, MetricsRetentionDays: 30, VulnerabilityScanIntervalHours: 24,
 		VulnscanInventoryPath: "/var/lib/monoops-vulnscan/inventory/inventory.json", VulnscanResultPath: "/var/lib/monoops-vulnscan/result/result.json",
-		BackupJobsDir: "/var/lib/monoops-backup/jobs", BackupRunsDir: "/var/lib/monoops-backup/runs",
+		BackupJobsDir: "/var/lib/monoops-backup/jobs", BackupRunsDir: "/var/lib/monoops-backup/runs", UpdateRequestPath: "/var/lib/monoops-update/request/request.json", UpdateStatusPath: "/var/lib/monoops-update/status/status.json",
 	}
 	if err := config.Validate(); err != nil {
 		t.Fatalf("valid configuration rejected: %v", err)
@@ -119,7 +119,7 @@ func TestConfigValidateWebAuthn(t *testing.T) {
 		SystemIntervalSeconds: 10, DockerStatsIntervalSeconds: 15,
 		DockerDiscoveryIntervalSeconds: 30, MetricsRetentionDays: 30, VulnerabilityScanIntervalHours: 24,
 		VulnscanInventoryPath: "/var/lib/monoops-vulnscan/inventory/inventory.json", VulnscanResultPath: "/var/lib/monoops-vulnscan/result/result.json",
-		BackupJobsDir: "/var/lib/monoops-backup/jobs", BackupRunsDir: "/var/lib/monoops-backup/runs",
+		BackupJobsDir: "/var/lib/monoops-backup/jobs", BackupRunsDir: "/var/lib/monoops-backup/runs", UpdateRequestPath: "/var/lib/monoops-update/request/request.json", UpdateStatusPath: "/var/lib/monoops-update/status/status.json",
 		WebAuthnRPName: "MonoOps",
 	}
 	tests := []struct {
@@ -149,5 +149,25 @@ func TestConfigValidateWebAuthn(t *testing.T) {
 				t.Fatalf("Validate() = %v, want valid %v", err, test.valid)
 			}
 		})
+	}
+}
+
+func TestUpdatesAreEnabledByDefault(t *testing.T) {
+	t.Chdir(t.TempDir())
+	config, err := LoadConfig()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !config.UpdateCheckEnabled || !config.SelfUpdateEnabled {
+		t.Errorf("checks %v, updates %v", config.UpdateCheckEnabled, config.SelfUpdateEnabled)
+	}
+	t.Setenv("MONOOPS_UPDATE_CHECK_ENABLED", "false")
+	t.Setenv("MONOOPS_SELF_UPDATE_ENABLED", "false")
+	if config, err = LoadConfig(); err != nil || config.UpdateCheckEnabled || config.SelfUpdateEnabled {
+		t.Errorf("both must be switchable: %+v, %v", config, err)
+	}
+	config.UpdateRequestPath = "request.json"
+	if config.Validate() == nil {
+		t.Error("a relative path must be refused")
 	}
 }

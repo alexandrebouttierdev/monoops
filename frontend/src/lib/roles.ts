@@ -67,3 +67,8 @@ export function canManageContainers(role: Role | undefined): boolean {
 export function canManageSystem(role: Role | undefined): boolean {
   return role === 'admin'
 }
+
+/** Check for a release and install it from the interface: administrators. */
+export function canManageUpdates(role: Role | undefined): boolean {
+  return role === 'admin'
+}

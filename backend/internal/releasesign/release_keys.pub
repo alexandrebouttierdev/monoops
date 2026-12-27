@@ -1,0 +1,6 @@
+# Public keys trusted to sign the MonoOps releases, one Ed25519 key per
+# line in base64. Compiled into monoops-updater, which refuses every release
+# while this file has no key (docs/SPEC_ADMINISTRATION.md § 8 quater).
+#
+# scripts/release/new-signing-key.sh adds a key. To change it, keep the old
+# line until a release that trusts both keys is widely installed.

@@ -39,3 +39,9 @@ systemd_manageable_units: []
 # créés par deployments/tmpfiles/monoops-backup.conf (voir README).
 backup_jobs_dir: "/var/lib/monoops-backup/jobs"
 backup_runs_dir: "/var/lib/monoops-backup/runs"
+# Mises à jour de MonoOps : lecture quotidienne de la dernière release publiée
+# sur GitHub, et installation depuis les Paramètres par un administrateur. Le
+# Manager ne remplace aucun fichier : monoops-update.service vérifie la
+# signature de la release, sauvegarde la version en place puis installe.
+update_check_enabled: true
+self_update_enabled: true

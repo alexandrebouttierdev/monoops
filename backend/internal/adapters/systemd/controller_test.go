@@ -233,3 +233,54 @@ func TestControllerRefusesAnUnknownVerbWithoutConnecting(t *testing.T) {
 		t.Fatalf("Act = %v, want ErrInvalidUnitVerb", err)
 	}
 }
+
+// The update unit restarts the Manager: following it would never end well.
+func TestControllerRequestDoesNotFollowTheUnit(t *testing.T) {
+	fake := &fakeManager{jobLife: 5 * time.Second, steps: []string{"activating"}}
+	controller := NewController(serveManager(t, fake))
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	started := time.Now()
+	if err := controller.Request(ctx, "nginx.service", domain.UnitStart); err != nil {
+		t.Fatal(err)
+	}
+	if time.Since(started) > 2*time.Second {
+		t.Error("Request waited for the job")
+	}
+	if calls := fake.recorded(); !slices.Equal(calls, []string{"StartUnit nginx.service replace"}) {
+		t.Errorf("calls = %v", calls)
+	}
+	if active, err := controller.Active(ctx, "nginx.service"); err != nil || !active {
+		t.Errorf("an activating unit is running: %v, %v", active, err)
+	}
+}
+
+func TestControllerRequestReportsARefusal(t *testing.T) {
+	fake := &fakeManager{fail: dbus.NewError("org.freedesktop.DBus.Error.AccessDenied", []any{"denied"})}
+	err := NewController(serveManager(t, fake)).Request(context.Background(), "nginx.service", domain.UnitStart)
+	if actionFailure(err) != domain.ActionNotAllowed {
+		t.Errorf("got %v", err)
+	}
+}
+
+func TestControllerActive(t *testing.T) {
+	for state, want := range map[string]bool{"active": true, "deactivating": true, "inactive": false, "failed": false} {
+		controller := NewController(serveManager(t, &fakeManager{steps: []string{state}}))
+		if active, err := controller.Active(context.Background(), "nginx.service"); err != nil || active != want {
+			t.Errorf("%s: got %v, %v", state, active, err)
+		}
+	}
+	unloaded := NewController(serveManager(t, &fakeManager{unloaded: true, jobDone: true}))
+	if active, err := unloaded.Active(context.Background(), "nginx.service"); err != nil || active {
+		t.Errorf("a unit that is not loaded is not running: %v, %v", active, err)
+	}
+}
+
+func TestHasPolkit(t *testing.T) {
+	for name, activatable := range map[string]map[string]string{"with": {polkitName: "/bin/true"}, "without": nil} {
+		found, err := HasPolkit(context.Background(), connector(startBus(t, activatable)))
+		if err != nil || found != (activatable != nil) {
+			t.Errorf("%s polkit: got %v, %v", name, found, err)
+		}
+	}
+}

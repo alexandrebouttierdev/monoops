@@ -424,6 +424,9 @@ func sameRepository(a, b *domain.BackupRepository) bool {
 	return a.SameLocation(*b)
 }
 
+// Busy reports whether a backup operation is running (ports.ActivityProbe).
+func (u *BackupUsecase) Busy() bool { return u.isRunning() }
+
 func (u *BackupUsecase) isRunning() bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()

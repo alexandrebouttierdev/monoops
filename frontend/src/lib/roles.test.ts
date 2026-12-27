@@ -4,6 +4,7 @@ import {
   canManageServices,
   canManagePower,
   canManageSettings,
+  canManageUpdates,
   canManageUsers,
   canOperateAlerts,
   isRole,
@@ -44,5 +45,7 @@ describe('roles', () => {
     expect(canManageServices('admin')).toBe(true)
     expect(canManageServices('viewer')).toBe(false)
     expect(canManageServices(undefined)).toBe(false)
+    expect(canManageUpdates('admin')).toBe(true)
+    expect(canManageUpdates('operator')).toBe(false)
   })
 })

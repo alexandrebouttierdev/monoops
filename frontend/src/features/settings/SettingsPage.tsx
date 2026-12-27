@@ -30,6 +30,7 @@ import { ApiTokensCard } from './ApiTokensCard'
 import { MySessionsCard } from './MySessionsCard'
 import { SecondFactorCard } from './SecondFactorCard'
 import { SystemPreferencesCard } from './SystemPreferencesCard'
+import { VersionCard } from './VersionCard'
 import { useSecondFactor } from './useSecondFactor'
 
 export function SettingsPage() {
@@ -48,6 +49,8 @@ export function SettingsPage() {
         badge={<Badge tone="neutral">v{APP_VERSION}</Badge>}
         description="Configuration effective du Manager, apparence de l'interface et sécurité du compte."
       />
+
+      <VersionCard />
 
       {error && (
         <ErrorState

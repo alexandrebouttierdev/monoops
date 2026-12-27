@@ -29,6 +29,8 @@ if $purge; then
 fi
 
 if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
+  # First: a stopped update puts the previous version back and starts it.
+  systemctl stop monoops-update.service >/dev/null 2>&1 || true
   systemctl disable --now monoops.service monoops-docker-proxy.socket >/dev/null 2>&1 || true
   systemctl stop monoops-docker-proxy.service monoops-vulnscan.service >/dev/null 2>&1 || true
 fi
@@ -38,11 +40,12 @@ rm -f /etc/systemd/system/monoops-docker-proxy.service /etc/systemd/system/monoo
 rm -f /etc/systemd/system/monoops-backup@.service
 rm -f /etc/systemd/system/monoops-journal-vacuum@.service
 rm -f /etc/systemd/system/monoops-vulnscan.service
+rm -f /etc/systemd/system/monoops-update.service
 rm -f /etc/systemd/system/monoops-backup@restore-in-place.service.d/*.conf
 rmdir /etc/systemd/system/monoops-backup@restore-in-place.service.d 2>/dev/null || true
 rm -f /usr/lib/tmpfiles.d/monoops*.conf /etc/tmpfiles.d/monoops*.conf
 rm -f /etc/polkit-1/rules.d/*monoops*.rules /usr/share/polkit-1/rules.d/*monoops*.rules
-rm -f /usr/local/bin/monoops /usr/local/bin/monoops-docker-proxy /usr/local/bin/monoops-backup-runner
+rm -f /usr/local/bin/monoops /usr/local/bin/monoops-docker-proxy /usr/local/bin/monoops-backup-runner /usr/local/bin/monoops-updater
 rm -rf /opt/monoops
 
 if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
@@ -51,12 +54,12 @@ if command -v systemctl >/dev/null 2>&1 && [[ -d /run/systemd/system ]]; then
 fi
 
 if $purge; then
-  rm -rf "$CONFIG_DIR" "$DATA_DIR" /var/lib/monoops-backup /var/lib/monoops-vulnscan
+  rm -rf "$CONFIG_DIR" "$DATA_DIR" /var/lib/monoops-backup /var/lib/monoops-vulnscan /var/lib/monoops-update
   rm -f "$CREDENTIAL_FILE"
   log "Données, configuration et clé MonoOps supprimées."
 else
   log "Configuration conservée : $CONFIG_DIR"
-  log "Base et données conservées : $DATA_DIR, /var/lib/monoops-backup et /var/lib/monoops-vulnscan"
+  log "Base et données conservées : $DATA_DIR, /var/lib/monoops-backup, /var/lib/monoops-vulnscan et /var/lib/monoops-update"
   log "Clé chiffrée conservée : $CREDENTIAL_FILE"
 fi
 

@@ -121,6 +121,19 @@ export const errorMessages: Record<string, string> = {
   VULNERABILITIES_UNAVAILABLE:
     "Vulnérabilités indisponibles : la base de données du Manager n'est pas accessible.",
   VULNERABILITIES_FAILED: "Les vulnérabilités n'ont pas pu être lues ou l'analyse lancée.",
+  UPDATES_UNAVAILABLE:
+    "Mises à jour indisponibles : la base de données du Manager n'est pas accessible.",
+  UPDATES_DISABLED:
+    "L'installation depuis l'interface est désactivée dans la configuration du Manager (self_update_enabled).",
+  UPDATE_VERSION_CHANGED:
+    "Cette version n'est plus la dernière publiée. Vérifiez à nouveau, puis relancez.",
+  UPDATE_NOT_INSTALLABLE: 'Cette release ne peut pas être installée sur cette machine.',
+  UPDATE_CONFIRMATION_MISMATCH: 'Le numéro saisi ne correspond pas à la version à installer.',
+  UPDATE_REFUSED:
+    "Le système a refusé de lancer la mise à jour : la règle polkit 50-monoops-update.rules est absente. Relancez la commande d'installation.",
+  UPDATER_UNAVAILABLE:
+    "Le service de mise à jour n'est pas installé ou systemd n'est pas joignable.",
+  UPDATE_FAILED: "La mise à jour n'a pas pu être demandée.",
   OWN_PASSWORD_RESET: 'Changez votre propre mot de passe dans Paramètres.',
   INVALID_SECOND_FACTOR: 'Code incorrect ou clé refusée.',
   LOGIN_CHALLENGE_EXPIRED: 'Délai dépassé : reconnectez-vous avec votre mot de passe.',

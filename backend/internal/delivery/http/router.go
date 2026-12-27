@@ -21,6 +21,7 @@ import (
 type healthResponse struct {
 	Status     string         `json:"status"`
 	Service    string         `json:"service"`
+	Version    string         `json:"version"`
 	Timestamp  time.Time      `json:"timestamp"`
 	Uptime     string         `json:"uptime"`
 	Database   string         `json:"database"`
@@ -65,6 +66,9 @@ type Services struct {
 	// Maintenance schedules the tasks of the maintenance catalog (D-1);
 	// nil (no database) answers 503.
 	Maintenance *usecase.MaintenanceUsecase
+	// Updates follows the releases of MonoOps and installs them through the
+	// privileged unit; nil (no database, hence no audit) answers 503.
+	Updates *usecase.UpdateUsecase
 	// Cron reads the scheduled tasks; nil answers 503.
 	Cron *usecase.CronUsecase
 	// Tokens manages and authenticates the API tokens; nil (no database)
@@ -88,6 +92,7 @@ func NewRouter(logger *zap.Logger, services Services, sessionSecure bool, webRoo
 	containers := services.Containers
 	systemPreferences := services.SystemPreferences
 	maintenance := services.Maintenance
+	updates := services.Updates
 	tokens := services.Tokens
 	if units == nil {
 		// Never run: its inventory stays pending and its detail unavailable.
@@ -285,6 +290,12 @@ func NewRouter(logger *zap.Logger, services Services, sessionSecure bool, webRoo
 						tasks.With(requirePermission(deny, domain.PermManageSettings)).Put("/{kind}", updateMaintenanceTaskHandler(maintenance))
 						tasks.With(requirePermission(deny, domain.PermManageSettings)).Post("/{kind}/run", runMaintenanceTaskHandler(maintenance))
 					})
+					active.Route("/update", func(update chi.Router) {
+						update.Use(requireUpdates(updates))
+						update.Get("/", updateStatusHandler(updates))
+						update.With(requirePermission(deny, domain.PermManageUpdates)).Post("/", requestUpdateHandler(updates))
+						update.With(requirePermission(deny, domain.PermManageUpdates)).Post("/check", checkUpdateHandler(updates))
+					})
 					active.Route("/cron", func(tasks chi.Router) {
 						tasks.Use(func(next http.Handler) http.Handler {
 							return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -365,7 +376,7 @@ func healthHandler(health *usecase.HealthUsecase, monitoring *usecase.Monitoring
 			status = "degraded"
 		}
 		_ = json.NewEncoder(w).Encode(healthResponse{
-			Status: status, Service: result.Service, Timestamp: result.Timestamp,
+			Status: status, Service: result.Service, Version: result.Version, Timestamp: result.Timestamp,
 			Uptime: result.Uptime, Database: database.Status,
 			Collectors: map[string]any{"system": system, "docker": docker},
 		})

@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"monoops/backend/internal/domain"
+	"monoops/backend/internal/updatejob"
 
 	"github.com/spf13/viper"
 )
@@ -38,6 +39,10 @@ type Config struct {
 	VulnscanResultPath             string
 	BackupJobsDir                  string
 	BackupRunsDir                  string
+	UpdateCheckEnabled             bool
+	SelfUpdateEnabled              bool
+	UpdateRequestPath              string
+	UpdateStatusPath               string
 	// ManageableUnits is the allow list of the service actions
 	// (systemd_manageable_units), validated by LoadConfig.
 	ManageableUnits domain.ManageableUnits
@@ -95,6 +100,14 @@ func LoadConfig() (Config, error) {
 	// created by deployments/tmpfiles/monoops-backup.conf.
 	v.SetDefault("backup_jobs_dir", "/var/lib/monoops-backup/jobs")
 	v.SetDefault("backup_runs_dir", "/var/lib/monoops-backup/runs")
+	// Updates (§ 8 quater): the daily reading of the latest release on
+	// GitHub, and its installation from the interface through
+	// monoops-update.service. Files exchanged with this unit, created by
+	// deployments/tmpfiles/monoops-update.conf.
+	v.SetDefault("update_check_enabled", true)
+	v.SetDefault("self_update_enabled", true)
+	v.SetDefault("update_request_path", updatejob.DefaultRequestPath)
+	v.SetDefault("update_status_path", updatejob.DefaultStatusPath)
 	// WebAuthn: the domain name the browser shows (not an IP address) and
 	// the origins of the interface; MONOOPS_WEBAUTHN_ORIGINS separates them
 	// by spaces. Without a domain name, passkeys and security keys are off.
@@ -133,6 +146,10 @@ func LoadConfig() (Config, error) {
 		VulnscanResultPath:             v.GetString("vulnscan_result_path"),
 		BackupJobsDir:                  v.GetString("backup_jobs_dir"),
 		BackupRunsDir:                  v.GetString("backup_runs_dir"),
+		UpdateCheckEnabled:             v.GetBool("update_check_enabled"),
+		SelfUpdateEnabled:              v.GetBool("self_update_enabled"),
+		UpdateRequestPath:              v.GetString("update_request_path"),
+		UpdateStatusPath:               v.GetString("update_status_path"),
 		WebAuthnRPID:                   strings.ToLower(strings.TrimSpace(v.GetString("webauthn_rp_id"))),
 		WebAuthnRPName:                 strings.TrimSpace(v.GetString("webauthn_rp_name")),
 		WebAuthnOrigins:                v.GetStringSlice("webauthn_origins"),
@@ -204,6 +221,9 @@ func (c Config) Validate() error {
 	}
 	if !filepath.IsAbs(c.BackupJobsDir) || !filepath.IsAbs(c.BackupRunsDir) {
 		return fmt.Errorf("backup jobs and runs directories must be absolute")
+	}
+	if !filepath.IsAbs(c.UpdateRequestPath) || !filepath.IsAbs(c.UpdateStatusPath) {
+		return fmt.Errorf("update request and status paths must be absolute")
 	}
 	return c.validateWebAuthn()
 }

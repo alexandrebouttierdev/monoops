@@ -9,6 +9,7 @@ import { APP_VERSION } from '../../lib/version'
 import { Logo } from '../ui/Logo'
 import { StatusDot } from '../ui/StatusDot'
 import { navigationGroups, type NavItem } from './navigation'
+import { UpdateNotice } from './UpdateNotice'
 
 const iconButton =
   'rounded-md p-1.5 text-text-muted transition-colors hover:bg-elevated hover:text-text-primary'
@@ -161,6 +162,8 @@ export function AppSidebar({
             </div>
           ))}
         </nav>
+
+        <UpdateNotice collapsed={collapsed} onNavigate={onClose} />
 
         <div
           className={cn(

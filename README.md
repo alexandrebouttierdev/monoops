@@ -77,6 +77,7 @@ Aucune valeur inventée : une donnée absente s'affiche comme indisponible, un m
 - **Journal systemd** en lecture seule : filtres, recherche, suivi en direct, synthèse sur 24 h, export, champs sensibles masqués.
 - **Services, timers et sockets** systemd (D-Bus) : états, ressources, détail, événements d'échec.
 - **Tâches planifiées** : crontabs du système, scripts `run-parts` et timers, traduits en français, avec leurs prochaines et dernières exécutions.
+- **Mise à jour de MonoOps** depuis l'interface : release signée, copie de la base, retour en arrière si la nouvelle version ne démarre pas.
 - *Optionnel* : actions sur une liste blanche d'unités, nettoyage planifié du journal, nom de la machine, fuseau et langue, redémarrage et extinction.
 
 ### 🔔 Alertes et notifications
@@ -160,17 +161,40 @@ curl -fsSL https://raw.githubusercontent.com/alexandrebouttierdev/monoops/main/u
 
 ### Mettre à jour
 
-Relancer exactement la même commande que pour l'installation :
+**Depuis l'interface.** Une fois par jour, MonoOps lit la dernière release publiée sur GitHub. Quand elle est plus récente, le bas de la barre latérale l'indique et la carte « Version » de la page Configuration montre ses notes. Un administrateur clique « Mettre à jour » et confirme ; une version majeure demande de saisir son numéro. L'interface est coupée le temps du redémarrage, puis propose de se recharger.
+
+- La signature de la release est vérifiée, puis la version installée et la base sont copiées avant tout changement. Si la nouvelle version ne démarre pas, l'ancienne est remise avec sa base.
+- `polkitd` est nécessaire : `sudo apt install polkitd`.
+- **MonoOps installé avant cette fonction** : relancer **une dernière fois** la commande ci-dessous, qui ajoute l'unité de mise à jour. La carte « Version » la rappelle.
+- Détail d'une mise à jour : `sudo journalctl -u monoops-update`. La version précédente reste dans `/var/lib/monoops-update/previous` jusqu'à la suivante.
+
+<details>
+<summary>Désactiver la vérification ou l'installation</summary>
+
+<br>
+
+Dans `/etc/monoops/manager.yaml`, puis `sudo systemctl restart monoops` :
+
+```yaml
+update_check_enabled: false   # plus de lecture quotidienne sur GitHub
+self_update_enabled: false    # plus d'installation depuis l'interface
+```
+
+GitHub voit l'adresse IP de la machine, sans version ni nom de machine. Sans accès à Internet, la supervision continue ; la carte indique la date de la dernière vérification.
+
+</details>
+
+**Depuis un terminal**, relancer exactement la même commande que pour l'installation :
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/alexandrebouttierdev/monoops/main/install.sh | sudo bash
 ```
 
-L'installateur remplace les binaires et l'interface, met à jour les unités systemd, conserve les fichiers de configuration et la clé existants, puis redémarre le service. Les migrations SQLite s'appliquent au démarrage. Il est recommandé de [sauvegarder la base](#sauvegarder-la-base-du-manager) avant toute mise à jour.
+L'installateur remplace les binaires et l'interface, met à jour les unités systemd, conserve les fichiers de configuration et la clé existants, puis redémarre le service. Les migrations SQLite s'appliquent au démarrage. Contrairement à la mise à jour depuis l'interface, cette commande ne copie pas la base et ne revient pas en arrière : [sauvegarder la base](#sauvegarder-la-base-du-manager) avant de la lancer.
 
 ## Modules optionnels
 
-Les fonctions qui demandent un privilège sont **désactivées par défaut**. Chacune s'active séparément : une règle polkit qui n'autorise qu'elle, et le plus souvent un réglage de `manager.yaml`.
+Les fonctions qui demandent un privilège sont **désactivées par défaut**, sauf la [mise à jour de MonoOps](#mettre-à-jour), limitée à la dernière release signée. Chacune s'active séparément : une règle polkit qui n'autorise qu'elle, et le plus souvent un réglage de `manager.yaml`.
 
 | Module | Ce qu'il permet | Rôle requis | À installer |
 |---|---|---|---|
@@ -480,6 +504,8 @@ La configuration est lue dans `manager.yaml` ([deployments/config/manager.yaml](
 | `MONOOPS_WEBAUTHN_ORIGINS` | Adresses exactes de l'interface, séparées par des espaces (par exemple `https://monoops.example:8080`) : HTTPS, dans le domaine de `MONOOPS_WEBAUTHN_RP_ID` (ou `http://localhost:…`). Obligatoire avec lui |
 | `MONOOPS_WEBAUTHN_RP_NAME` | Nom montré par le navigateur à l'enregistrement d'une clé (défaut `MonoOps`) |
 | `MONOOPS_POWER_ACTIONS_ENABLED` | Autorise Redémarrer / Éteindre depuis la page Machine (défaut `false`) ; exige aussi la règle polkit |
+| `MONOOPS_UPDATE_CHECK_ENABLED` | Lecture quotidienne de la dernière release de MonoOps sur GitHub (défaut `true`) |
+| `MONOOPS_SELF_UPDATE_ENABLED` | Installation de la dernière release depuis l'interface (défaut `true`) ; exige `polkitd` |
 | `MONOOPS_SYSTEM_PREFERENCES_ENABLED` | Autorise le changement du nom de la machine, du fuseau horaire et de la langue (défaut `false`) ; exige aussi la règle polkit |
 | `MONOOPS_DOCKER_ACTIONS_ENABLED` | Autorise Démarrer / Arrêter / Redémarrer un conteneur (défaut `false`) ; exige aussi `MONOOPS_DOCKER_PROXY_CONTAINER_ACTIONS=true` dans l'unité du proxy |
 | `MONOOPS_SYSTEMD_MANAGEABLE_UNITS` | Unités que les opérateurs peuvent démarrer, arrêter, redémarrer ou recharger, séparées par des espaces (défaut : aucune ; 200 au plus). Préférer la clé `systemd_manageable_units` de `manager.yaml`, que lit aussi `monoops polkit-rule` |
@@ -500,7 +526,9 @@ Navigateur ── HTTP(S), même origine ──▶ monoops (Go, Chi, Ent)       
                                           ├── D-Bus ──▶ systemd, logind, hostnamed…   (lecture ; actions filtrées par polkit)
                                           │              ├── monoops-backup@.service ──▶ restic
                                           │              ├── monoops-vulnscan.service ──▶ grype
-                                          │              └── monoops-journal-vacuum@.service
+                                          │              ├── monoops-journal-vacuum@.service
+                                          │              └── monoops-update.service ──▶ monoops-updater (root, release signée)
+                                          ├── HTTPS ──▶ GitHub (dernière release, une fois par jour)
                                           └── socket Unix ──▶ monoops-docker-proxy ──▶ Docker Engine
                                                               (liste blanche de routes)
 ```
@@ -516,7 +544,7 @@ sudo -u monoops sqlite3 /var/lib/monoops/monoops.db \
   ".backup '/var/lib/monoops/backup-$(date +%F).db'"
 ```
 
-Pour restaurer : arrêter `monoops.service`, remplacer `monoops.db` par la sauvegarde, supprimer les éventuels `monoops.db-wal`/`-shm`, rétablir le propriétaire `monoops` et le mode `0600`, puis redémarrer. Sauvegarder avant toute mise à niveau.
+Pour restaurer : arrêter `monoops.service`, remplacer `monoops.db` par la sauvegarde, supprimer les éventuels `monoops.db-wal`/`-shm`, rétablir le propriétaire `monoops` et le mode `0600`, puis redémarrer. Sauvegarder avant toute mise à niveau par `install.sh` ; la mise à jour depuis l'interface copie elle-même la base.
 
 **Après la mise à jour vers le stockage par séries** (migration `021`), le Manager convertit l'ancien historique en arrière-plan pendant quelques minutes ; le journal indique « Metric history converted » à la fin. Le fichier garde sa taille, SQLite réutilisant l'espace libéré ; pour le rendre au disque, une fois la conversion terminée (il faut un espace libre égal à la taille de la base) :
 
@@ -624,6 +652,27 @@ Chaque push sur `main` publie une release GitHub ([.github/workflows/release.yml
 | autres (`fix:`, `docs:`, `refactor:`…) | correctif (`2.3.1`) |
 
 La première release est `v2.3.0`. Les notes sont générées à partir des commits, groupées par type. La version est injectée à la construction : elle s'affiche dans l'interface et dans les journaux du service ; une construction locale affiche `dev`. Les scripts sont dans [scripts/release/](scripts/release/).
+
+#### Signer les releases
+
+Les machines installées refusent une release non signée : le workflow signe `SHA256SUMS` avec une clé Ed25519 et s'arrête d'emblée si aucune clé publique n'est enregistrée dans [release_keys.pub](backend/internal/releasesign/release_keys.pub). À faire **une fois**, par le mainteneur, sur son ordinateur :
+
+1. Créer la paire, la clé privée hors du dépôt :
+
+   ```bash
+   scripts/release/new-signing-key.sh ~/monoops-release.key
+   ```
+
+2. Sur GitHub, « Settings » › « Environments » : créer l'environnement `release` et s'y ajouter comme « Required reviewer ». Chaque publication attend ensuite cette approbation.
+3. Enregistrer la clé privée comme secret de cet environnement :
+
+   ```bash
+   gh secret set MONOOPS_RELEASE_SIGNING_KEY --env release < ~/monoops-release.key
+   ```
+
+4. Garder une copie de la clé privée dans un endroit sûr, supprimer le fichier, puis commiter `release_keys.pub`.
+
+**Remplacer la clé** : relancer le script, qui ajoute la nouvelle clé publique à côté de l'ancienne, et publier une release **encore signée par l'ancienne**. Les machines à jour connaissent alors les deux ; changer le secret, puis retirer l'ancienne clé publique dans une release suivante. Si la clé privée est perdue, les machines installées doivent relancer `install.sh` à la main.
 
 ## Documentation
 

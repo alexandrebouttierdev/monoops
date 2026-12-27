@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"syscall"
 	"time"
 
@@ -13,6 +14,7 @@ import (
 	"monoops/backend/internal/adapters/backupunit"
 	"monoops/backend/internal/adapters/crontab"
 	"monoops/backend/internal/adapters/dockerengine"
+	"monoops/backend/internal/adapters/githubrelease"
 	"monoops/backend/internal/adapters/journalctl"
 	logindadapter "monoops/backend/internal/adapters/logind"
 	"monoops/backend/internal/adapters/notify"
@@ -23,6 +25,7 @@ import (
 	"monoops/backend/internal/adapters/sshkey"
 	"monoops/backend/internal/adapters/systemd"
 	"monoops/backend/internal/adapters/systemsettings"
+	"monoops/backend/internal/adapters/updateunit"
 	"monoops/backend/internal/adapters/vulnscan"
 	webauthnadapter "monoops/backend/internal/adapters/webauthn"
 	systemcollector "monoops/backend/internal/collector/system"
@@ -61,7 +64,7 @@ func main() {
 			zap.String("path", config.DatabasePath), zap.Error(databaseErr))
 	}
 
-	healthUsecase := usecase.NewHealthUsecase(config.StartedAt)
+	healthUsecase := usecase.NewHealthUsecase(config.StartedAt).WithVersion(version)
 	var authUsecase *usecase.AuthUsecase
 	var accountUsecase *usecase.AccountUsecase
 	var powerUsecase *usecase.PowerUsecase
@@ -251,6 +254,29 @@ func main() {
 			backupUsecase.Run(schedulerCtx)
 		}()
 	}
+	// Updates (§ 8 quater): the Manager reads the latest release and starts
+	// monoops-update.service, which replaces the files; it never does.
+	var updateUsecase *usecase.UpdateUsecase
+	var updatesDone chan struct{}
+	var releaseClient *githubrelease.Client
+	if database != nil {
+		releaseClient = githubrelease.New()
+		auditRepository := sqlite.NewAuditRepository(database.Client())
+		updateUsecase = usecase.NewUpdateUsecase(releaseClient,
+			updateunit.NewRunner(updateunit.Config{RequestPath: config.UpdateRequestPath, StatusPath: config.UpdateStatusPath},
+				systemd.NewController(systemd.SystemBus),
+				func(ctx context.Context) (bool, error) { return systemd.HasPolkit(ctx, systemd.SystemBus) }),
+			auditRepository, auditRepository, backupUsecase,
+			usecase.UpdateConfig{
+				Version: version, Arch: runtime.GOARCH,
+				CheckEnabled: config.UpdateCheckEnabled, InstallEnabled: config.SelfUpdateEnabled,
+			}, logger)
+		updatesDone = make(chan struct{})
+		go func() {
+			defer close(updatesDone)
+			updateUsecase.Run(schedulerCtx)
+		}()
+	}
 	// System preferences (D-6): host name, time zone and language through
 	// hostnamed, timedated and localed; changes are audited and also need
 	// the polkit rule.
@@ -285,7 +311,7 @@ func main() {
 		Alerts:        alertUsecase,
 		Notifications: notificationUsecase, Vulnerabilities: vulnerabilityUsecase, Backups: backupUsecase,
 		Cron: cronUsecase, Tokens: apiTokenUsecase, Containers: containerUsecase,
-		SystemPreferences: systemPreferencesUsecase, Maintenance: maintenanceUsecase,
+		SystemPreferences: systemPreferencesUsecase, Maintenance: maintenanceUsecase, Updates: updateUsecase,
 	}, config.SessionSecure, config.WebRoot)
 
 	server := &http.Server{
@@ -385,6 +411,15 @@ func main() {
 		case <-time.After(15 * time.Second):
 			logger.Error("vulnerability scans did not stop before deadline")
 		}
+	}
+	if updatesDone != nil {
+		// A request to GitHub ends with its context.
+		select {
+		case <-updatesDone:
+		case <-time.After(5 * time.Second):
+			logger.Error("release checks did not stop before deadline")
+		}
+		releaseClient.CloseIdleConnections()
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

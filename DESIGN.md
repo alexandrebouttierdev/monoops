@@ -120,6 +120,7 @@ Un mouvement accompagne un changement de valeur ou une action. Rien ne tourne ni
 | `charts/MonitoringChart` | Courbe avec ses chiffres et ses états | Reçoit une option ECharts préparée par un hook |
 | `ui/ErrorState`, `ui/LoadingState`, `ui/EmptyState` | États d'une zone | Voir § 8 |
 | `layout/AppSidebar`, `layout/TopBar`, `layout/ProfileMenu` | Habillage | Liens et droits dans `layout/navigation.ts` |
+| `layout/UpdateNotice` | Mise à jour de MonoOps, en bas de la barre latérale | Absent s'il n'y a rien à signaler ; un texte et une icône, jamais la couleur seule |
 
 ### Courbes
 

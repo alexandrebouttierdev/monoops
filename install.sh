@@ -1,5 +1,9 @@
 #!/usr/bin/env bash
 # Install or update the latest stable MonoOps release on a systemd Linux host.
+#
+# monoops-updater runs it with "--payload DIR", the directory of a release it
+# has already downloaded, authenticated and extracted: nothing is downloaded
+# then, and the updater checks the result itself.
 set -Eeuo pipefail
 
 readonly REPO="alexandrebouttierdev/monoops"
@@ -14,14 +18,26 @@ log() { printf '[MonoOps] %s\n' "$*"; }
 die() { printf '[MonoOps] ERREUR : %s\n' "$*" >&2; exit 1; }
 need_cmd() { command -v "$1" >/dev/null 2>&1 || die "Commande requise absente : $1"; }
 
+payload=""
+case "${1:-}" in
+  "") ;;
+  --payload)
+    [[ $# -eq 2 && -d "$2" ]] || die "Usage : install.sh [--payload RÉPERTOIRE]"
+    payload="$(cd "$2" && pwd)"
+    ;;
+  *) die "Option inconnue : $1" ;;
+esac
+
 [[ "${EUID}" -eq 0 ]] || die "Lancez ce script en root : curl ... | sudo bash"
 [[ "$(uname -s)" == "Linux" ]] || die "MonoOps nécessite Linux."
 [[ -d /run/systemd/system ]] || die "systemd n'est pas le gestionnaire de services actif."
 need_cmd systemctl
 need_cmd systemd-creds
-need_cmd curl
-need_cmd tar
-need_cmd sha256sum
+if [[ -z "$payload" ]]; then
+  need_cmd curl
+  need_cmd tar
+  need_cmd sha256sum
+fi
 need_cmd awk
 need_cmd sed
 need_cmd install
@@ -46,33 +62,42 @@ if getent group docker >/dev/null 2>&1; then
   need_docker_proxy=true
 fi
 
-tmp="$(mktemp -d)"
-cleanup() { rm -rf "$tmp"; }
-trap cleanup EXIT
+from_updater=false
+if [[ -n "$payload" ]]; then
+  from_updater=true
+  [[ "$(basename "$payload")" =~ ^monoops_([0-9]+\.[0-9]+\.[0-9]+)_linux_([a-z0-9]+)$ ]] || die "Nom de release inattendu : $payload"
+  version="${BASH_REMATCH[1]}"
+  [[ "${BASH_REMATCH[2]}" == "$arch" ]] || die "Cette release est construite pour ${BASH_REMATCH[2]}, pas pour ${arch}."
+  log "Installation de MonoOps ${version} (${arch}) depuis une release déjà vérifiée…"
+else
+  tmp="$(mktemp -d)"
+  cleanup() { rm -rf "$tmp"; }
+  trap cleanup EXIT
 
-log "Recherche de la dernière release stable…"
-release_json="$(curl --proto '=https' --tlsv1.2 -fsSL --retry 3 "$API_URL")"
-tag="$(printf '%s\n' "$release_json" | grep -oE '"tag_name"[[:space:]]*:[[:space:]]*"v[0-9]+\.[0-9]+\.[0-9]+"' | head -n 1 | sed -E 's/.*"(v[0-9]+\.[0-9]+\.[0-9]+)"/\1/')"
-[[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "La dernière release stable n'a pas de tag SemVer reconnu."
-version="${tag#v}"
-archive="monoops_${version}_linux_${arch}.tar.gz"
-base="https://github.com/${REPO}/releases/download/${tag}"
+  log "Recherche de la dernière release stable…"
+  release_json="$(curl --proto '=https' --tlsv1.2 -fsSL --retry 3 "$API_URL")"
+  tag="$(printf '%s\n' "$release_json" | grep -oE '"tag_name"[[:space:]]*:[[:space:]]*"v[0-9]+\.[0-9]+\.[0-9]+"' | head -n 1 | sed -E 's/.*"(v[0-9]+\.[0-9]+\.[0-9]+)"/\1/')"
+  [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "La dernière release stable n'a pas de tag SemVer reconnu."
+  version="${tag#v}"
+  archive="monoops_${version}_linux_${arch}.tar.gz"
+  base="https://github.com/${REPO}/releases/download/${tag}"
 
-log "Téléchargement de MonoOps ${version} (${arch})…"
-curl --proto '=https' --tlsv1.2 -fL --retry 3 "$base/$archive" -o "$tmp/$archive"
-curl --proto '=https' --tlsv1.2 -fL --retry 3 "$base/SHA256SUMS" -o "$tmp/SHA256SUMS"
+  log "Téléchargement de MonoOps ${version} (${arch})…"
+  curl --proto '=https' --tlsv1.2 -fL --retry 3 "$base/$archive" -o "$tmp/$archive"
+  curl --proto '=https' --tlsv1.2 -fL --retry 3 "$base/SHA256SUMS" -o "$tmp/SHA256SUMS"
 
-expected="$(awk -v file="$archive" '$2 == file { print $1 }' "$tmp/SHA256SUMS")"
-[[ "$expected" =~ ^[[:xdigit:]]{64}$ ]] || die "SHA256SUMS ne contient pas une somme valide pour $archive."
-printf '%s  %s\n' "$expected" "$tmp/$archive" | sha256sum --check --status || die "Échec de vérification SHA-256."
+  expected="$(awk -v file="$archive" '$2 == file { print $1 }' "$tmp/SHA256SUMS")"
+  [[ "$expected" =~ ^[[:xdigit:]]{64}$ ]] || die "SHA256SUMS ne contient pas une somme valide pour $archive."
+  printf '%s  %s\n' "$expected" "$tmp/$archive" | sha256sum --check --status || die "Échec de vérification SHA-256."
 
-archive_dir="monoops_${version}_linux_${arch}"
-tar -tzf "$tmp/$archive" | awk -v prefix="$archive_dir/" '
-  index($0, prefix) != 1 || $0 ~ /(^|\/)\.\.($|\/)/ || $0 ~ /^\// { bad = 1 }
-  END { exit bad }
-' || die "L'archive contient un chemin inattendu."
-tar -xzf "$tmp/$archive" -C "$tmp" --no-same-owner
-payload="$tmp/$archive_dir"
+  archive_dir="monoops_${version}_linux_${arch}"
+  tar -tzf "$tmp/$archive" | awk -v prefix="$archive_dir/" '
+    index($0, prefix) != 1 || $0 ~ /(^|\/)\.\.($|\/)/ || $0 ~ /^\// { bad = 1 }
+    END { exit bad }
+  ' || die "L'archive contient un chemin inattendu."
+  tar -xzf "$tmp/$archive" -C "$tmp" --no-same-owner
+  payload="$tmp/$archive_dir"
+fi
 for required in bin/monoops bin/monoops-backup-runner deployments/config/manager.yaml deployments/systemd/monoops.service frontend/dist/index.html; do
   [[ -e "$payload/$required" ]] || die "Fichier absent de l'archive : $required"
 done
@@ -127,6 +152,10 @@ log "Installation des binaires et de l'interface…"
 install -d -m 0755 /usr/local/bin "$INSTALL_DIR/frontend"
 install -m 0755 "$payload/bin/monoops" /usr/local/bin/monoops
 install -m 0755 "$payload/bin/monoops-backup-runner" /usr/local/bin/monoops-backup-runner
+# Absent from the releases older than the update from the interface.
+if [[ -e "$payload/bin/monoops-updater" ]]; then
+  install -m 0755 "$payload/bin/monoops-updater" /usr/local/bin/monoops-updater
+fi
 if $need_docker_proxy; then
   install -m 0755 "$payload/bin/monoops-docker-proxy" /usr/local/bin/monoops-docker-proxy
 fi
@@ -179,6 +208,10 @@ if compgen -G "$payload/deployments/tmpfiles/*.conf" >/dev/null; then
   # Apply only MonoOps rules; unrelated host tmpfiles entries may be invalid
   # and should not interfere with the installation.
   systemd-tmpfiles --create monoops-vulnscan.conf >/dev/null
+  # Before the service starts: it only sees the directories that exist then.
+  if [[ -e /usr/lib/tmpfiles.d/monoops-update.conf ]]; then
+    systemd-tmpfiles --create monoops-update.conf >/dev/null
+  fi
 fi
 if [[ -d "$payload/deployments/systemd/monoops-backup@restore-in-place.service.d" ]]; then
   install -d -m 0755 "$SERVICE_DIR/monoops-backup@restore-in-place.service.d"
@@ -212,6 +245,13 @@ if ! systemctl is-active --quiet monoops.service; then
 fi
 
 log "MonoOps ${version} est installé et le service est actif."
+if $from_updater; then
+  # monoops-updater now waits for this version to answer with its database.
+  exit 0
+fi
+if ! systemctl cat polkit.service >/dev/null 2>&1; then
+  log "polkit n'est pas installé : les mises à jour depuis l'interface et les autres actions sur le système resteront indisponibles (apt install polkitd)."
+fi
 if journalctl -u monoops.service -n 80 --no-pager 2>/dev/null | grep -q "Secrets key loaded"; then
   log "Clé du coffre de secrets chargée."
 else

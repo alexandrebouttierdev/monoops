@@ -72,7 +72,7 @@ func TestDumpCopiesOneTransaction(t *testing.T) {
 		t.Fatalf("the copy holds %d rows, want the committed one", got)
 	}
 	info, err := os.Stat(copyPath)
-	if err != nil || info.Mode().Perm() != dumpMode {
+	if err != nil || info.Mode().Perm() != 0o600 {
 		t.Fatalf("copy mode = %v, %v", info, err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "stale")); !os.IsNotExist(err) {

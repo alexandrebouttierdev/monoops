@@ -1,8 +1,8 @@
 # Spécification des modules d'administration — MonoOps
 
-Version 3.0 — 22 novembre 2026 — **entièrement implémentée** le 25 novembre 2026, aucune décision ouverte (§ 10). Livraisons successives : comptes multiples et rôles (§§ 3.1–3.2, phase 1A), sessions, politique de sécurité et journal d'audit (§§ 3.4–3.5, phase 1B), coffre de secrets, TOTP et codes de secours (§§ 2.5, 3.3 hors WebAuthn, phase 1C) journaux système (§ 4, phase 2), consultation des services système (§ 5.1, phase 3), vulnérabilités des paquets (§ 8 ter, module V) et redémarrage et extinction de la machine (§ 8 bis, module M), le 23 novembre 2026 ; règles, cycle de vie, indicateurs, silences et canaux des alertes (§§ 6.1 à 6.4, phase 4), actions sur les services système (§ 5.2, phase 5), sauvegardes restic (§ 7, phase 6 : incréments 6A et 6B) tâches planifiées en lecture (§ 8, phase 7) et jetons d'API (§ 3.5, phase 8A), le 24 novembre 2026 ; WebAuthn comme second facteur (§ 3.3, phase 8B), diff et copies des sauvegardes (§ 7, incrément 6C), et dépôts de sauvegarde SFTP (§ 7, incrément 6D), puis journaux et actions des conteneurs (D-5) portées d'action des jetons (D-4) préférences système (D-6) copies SQLite avant sauvegarde (D-3), restauration en place et archive (D-2), catalogue de tâches de maintenance (D-1), le 25 novembre 2026.
+Version 3.0 — 22 novembre 2026 — **entièrement implémentée** le 25 novembre 2026, aucune décision ouverte (§ 10). Livraisons successives : comptes multiples et rôles (§§ 3.1–3.2, phase 1A), sessions, politique de sécurité et journal d'audit (§§ 3.4–3.5, phase 1B), coffre de secrets, TOTP et codes de secours (§§ 2.5, 3.3 hors WebAuthn, phase 1C) journaux système (§ 4, phase 2), consultation des services système (§ 5.1, phase 3), vulnérabilités des paquets (§ 8 ter, module V) et redémarrage et extinction de la machine (§ 8 bis, module M), le 23 novembre 2026 ; règles, cycle de vie, indicateurs, silences et canaux des alertes (§§ 6.1 à 6.4, phase 4), actions sur les services système (§ 5.2, phase 5), sauvegardes restic (§ 7, phase 6 : incréments 6A et 6B) tâches planifiées en lecture (§ 8, phase 7) et jetons d'API (§ 3.5, phase 8A), le 24 novembre 2026 ; WebAuthn comme second facteur (§ 3.3, phase 8B), diff et copies des sauvegardes (§ 7, incrément 6C), et dépôts de sauvegarde SFTP (§ 7, incrément 6D), puis journaux et actions des conteneurs (D-5) portées d'action des jetons (D-4) préférences système (D-6) copies SQLite avant sauvegarde (D-3), restauration en place et archive (D-2), catalogue de tâches de maintenance (D-1), le 25 novembre 2026, et mise à jour depuis l'interface (§ 8 quater, D-15), le 27 décembre 2026.
 
-Ce document spécifie les modules d'administration, autrefois annoncés « à venir » dans la navigation : utilisateurs et accès, journaux système, services système, alertes et notifications, sauvegardes, tâches planifiées, le redémarrage et l'extinction de la machine (§ 8 bis, ajouté le 23 novembre 2026) et les vulnérabilités des paquets (§ 8 ter). Il s'appuie sur les maquettes de `maquette/` et en fixe le périmètre réel : une maquette montre une intention visuelle, ce document fait foi. Tant qu'un module n'est pas livré, il reste désactivé dans l'interface et ses routes n'existent pas.
+Ce document spécifie les modules d'administration, autrefois annoncés « à venir » dans la navigation : utilisateurs et accès, journaux système, services système, alertes et notifications, sauvegardes, tâches planifiées, le redémarrage et l'extinction de la machine (§ 8 bis, ajouté le 23 novembre 2026), les vulnérabilités des paquets (§ 8 ter) et la mise à jour de MonoOps (§ 8 quater, ajoutée le 27 décembre 2026). Il s'appuie sur les maquettes de `maquette/` et en fixe le périmètre réel : une maquette montre une intention visuelle, ce document fait foi. Tant qu'un module n'est pas livré, il reste désactivé dans l'interface et ses routes n'existent pas.
 
 Les décisions encore ouvertes sont signalées **[D-n]** et listées au § 10.
 
@@ -35,6 +35,7 @@ Le Manager s'exécute sous le compte `monoops`. Chaque besoin privilégié est c
 | Lire le journal d'un conteneur, le démarrer, l'arrêter ou le redémarrer (D-5) | Proxy Docker en liste blanche | Journal sans `follow`, borné ; `start`, `stop`, `restart` sans paramètre, seulement si le proxy et le Manager les autorisent (désactivés par défaut) |
 | Changer le nom de la machine, son fuseau horaire et sa langue (D-6) | D-Bus `systemd-hostnamed`, `-timedated`, `-localed` + règle **polkit** dédiée | Uniquement `set-static-hostname`, `set-timezone` et `set-locale` ; inactif tant que `system_preferences_enabled` est faux |
 | Nettoyer le journal selon le catalogue de maintenance (D-1) | Unités fournies `monoops-journal-vacuum@<taille>M.service`, démarrées via polkit | Uniquement le verbe `start` sur les quatre tailles du catalogue |
+| Mettre à jour MonoOps (§ 8 quater) | Unité systemd fournie `monoops-update.service`, démarrée via polkit | Uniquement le verbe `start` sur cette unité, qui n'installe que la dernière release signée |
 | Redémarrer ou éteindre la machine (§ 8 bis) | D-Bus `systemd-logind` + règle **polkit** dédiée | Uniquement `org.freedesktop.login1.reboot`, `power-off` et leurs variantes `-multiple-sessions` ; jamais `-ignore-inhibit` ; inactif tant que `power_actions_enabled` est faux |
 
 La règle polkit est installée par l'administrateur et générée à partir de la configuration (`/etc/polkit-1/rules.d/50-monoops.rules`) par la sous-commande `monoops polkit-rule`, qui lit la même configuration que le service (option retenue le 24 novembre 2026 par le propriétaire du projet : la règle ne peut pas diverger de la liste, que le Manager ne peut pas relire dans `/etc/polkit-1/rules.d/`). Elle n'accorde `org.freedesktop.systemd1.manage-units` qu'au compte `monoops`, pour les verbes `start`, `stop`, `restart`, `reload` et pour les seules unités de la liste blanche `systemd_manageable_units`. Le Manager ne peut donc ni toucher une autre unité, ni lancer `daemon-reload`, ni activer ou désactiver une unité, même s'il était compromis.
@@ -55,6 +56,7 @@ La règle polkit est installée par l'administrateur et générée à partir de 
 | `journalctl` | Lecture du journal (§ 4) ; nettoyage du journal (D-1) | Lecture : `exec` sans shell, arguments construits par le code à partir d'options validées, sortie JSON bornée (taille, nombre de lignes), délai maximal 10 s. Nettoyage : lancé uniquement par `monoops-journal-vacuum@<taille>M.service`, jamais par le Manager, commande fixe dans le fichier d'unité |
 | `restic` | Sauvegardes (§ 7) | Lancé uniquement par `monoops-backup@.service`, jamais par le Manager lui-même ; sortie `--json` |
 | `grype` | Vulnérabilités des paquets (§ 8 ter) | Lancé uniquement par `monoops-vulnscan.service`, jamais par le Manager lui-même ; commandes fixes dans le fichier d'unité, sortie `-o json` bornée, 15 min au plus, une seule exécution à la fois |
+| `bash install.sh`, `systemctl` | Mise à jour de MonoOps (§ 8 quater) | Lancés uniquement par `monoops-updater` dans `monoops-update.service`, jamais par le Manager. `install.sh` vient de l'archive dont la signature et la somme sont vérifiées ; arguments et environnement fixes, 10 min au plus. `systemctl` : `stop`, `start`, `show`, `reset-failed` sur `monoops.service` et `daemon-reload` |
 
 Tout autre programme exige une révision de ce document.
 
@@ -181,7 +183,7 @@ Moteur intégré au Manager (règle 5), évalué sur les données qu'il collecte
 
 - Telegram (bot + chat), Discord (webhook), Gotify, ntfy, e-mail SMTP (STARTTLS ou TLS), webhook HTTP générique (JSON documenté, signature HMAC-SHA256 optionnelle).
 - Secrets chiffrés (§ 2.5) ; bouton « Tester » ; état du dernier envoi et dernière erreur ; routage par sévérité ; renotification d'une alerte non acquittée toutes les N minutes (défaut 30) ; regroupement des notifications à 1 par minute et par canal.
-- Les envois sortants sont, avec la mise à jour de la base de Grype (§ 8 ter.2), la seule communication réseau du Manager vers l'extérieur ; ils sont optionnels et n'affectent pas la supervision s'ils échouent.
+- Les envois sortants sont, avec la mise à jour de la base de Grype (§ 8 ter.2) et la lecture des releases de MonoOps (§ 8 quater), la seule communication réseau vers l'extérieur ; ils sont optionnels et n'affectent pas la supervision s'ils échouent.
 
 ### 6.4 Actions depuis une alerte
 
@@ -268,7 +270,7 @@ Ajouté le 24 novembre 2026 à la demande du propriétaire du projet : détecter
   4. le Manager suit l'état de l'unité par D-Bus jusqu'à sa fin (15 min au plus, `TimeoutStartSec=`), puis lit `result.json`, borné en taille et décodé strictement.
 - **Durcissement de l'unité** : compte système dédié `monoops-vulnscan`, sans shell ; `CPUWeight=idle`, `IOSchedulingClass=idle`, `MemoryMax=`, `Nice=19` ; `ProtectSystem=strict`, `ProtectHome=yes`, `PrivateTmp=yes`, `NoNewPrivileges=yes`, `CapabilityBoundingSet=` vide ; écriture permise seulement dans son répertoire de base (`/var/cache/monoops-vulnscan`) et dans le fichier de résultat ; réseau limité au téléchargement de la base (aucune écoute). Une seule exécution à la fois : systemd refuse de démarrer une unité déjà active, et le Manager tient aussi son propre verrou.
 - Le Manager n'a donc ni à lancer `grype`, ni à accéder au réseau pour ce module : il produit l'inventaire, démarre l'unité et lit le résultat. Le mécanisme D-Bus et polkit de démarrage d'une unité est livré avec ce module et réutilisé par la phase 5.
-- **Base de vulnérabilités** (décision D-10) : mise à jour automatique une fois par jour depuis l'infrastructure d'Anchore (environ 200 Mo compressés, 3,4 Go une fois décompressée, mesurés le 25 novembre 2026 ; HTTPS, certificat vérifié), avant le scan, par l'unité dédiée et non par le Manager ; c'est, avec les notifications (§ 6.3), la seule communication sortante liée au Manager. Désactivable dans la configuration du service ; la base s'importe alors à la main (`grype db import`). Une mise à jour en échec n'empêche pas le scan tant que la base a moins de 5 jours (réglage de Grype) ; au-delà, le scan échoue (« base périmée ») au lieu de produire un résultat trompeur. La date de construction de la base est affichée avec chaque scan.
+- **Base de vulnérabilités** (décision D-10) : mise à jour automatique une fois par jour depuis l'infrastructure d'Anchore (environ 200 Mo compressés, 3,4 Go une fois décompressée, mesurés le 25 novembre 2026 ; HTTPS, certificat vérifié), avant le scan, par l'unité dédiée et non par le Manager ; c'est, avec les notifications (§ 6.3) et les releases de MonoOps (§ 8 quater), la seule communication sortante liée au Manager. Désactivable dans la configuration du service ; la base s'importe alors à la main (`grype db import`). Une mise à jour en échec n'empêche pas le scan tant que la base a moins de 5 jours (réglage de Grype) ; au-delà, le scan échoue (« base périmée ») au lieu de produire un résultat trompeur. La date de construction de la base est affichée avec chaque scan.
 - **Installation** : Grype n'est pas dans les dépôts Debian ; paquet `.deb` officiel des releases GitHub d'Anchore, somme de contrôle (et signature cosign) vérifiée, version figée publiée depuis au moins deux semaines, documentée dans le README. Sans Grype, le module est « indisponible » et le reste du Manager fonctionne.
 
 ### 8 ter.3 Scans
@@ -289,6 +291,52 @@ Ajouté le 24 novembre 2026 à la demande du propriétaire du projet : détecter
 - **Tableau de bord** : totaux par sévérité, dernières vulnérabilités détectées (identifiant, paquet, sévérité, date) menant à l'onglet ; état distinct « aucune analyse encore » et « aucune vulnérabilité ». Pas de répartition par machine : il n'y en a qu'une (D-9).
 - **Alertes** : un type de règle « vulnérabilités » (par exemple, au moins une critique corrigeable) s'ajoute au module A.
 
+## 8 quater. Mise à jour de MonoOps (module R)
+
+Ajouté le 27 décembre 2026 à la demande du propriétaire du projet : voir dans l'interface qu'une release est publiée, lire ce qu'elle change et l'installer sans ouvrir de terminal (décision D-15). Livré.
+
+### 8 quater.1 Lecture des releases
+
+- Le Manager lit la dernière release stable de `alexandrebouttierdev/monoops` par l'API publique de GitHub, une minute après son démarrage puis toutes les 24 h (1 h après un échec), et à la demande d'un administrateur (une demande à GitHub toutes les 30 s au plus). `update_check_enabled: false` coupe la lecture automatique ; « Vérifier maintenant » reste possible.
+- Le dépôt est fixé à la compilation. HTTPS seul, certificat vérifié, redirections limitées aux hôtes de GitHub, réponse bornée. GitHub voit l'adresse IP de la machine et le nom de client `monoops`, sans version ni nom de machine.
+- Le résultat reste en mémoire : après un redémarrage du Manager, la version la plus récente est inconnue jusqu'à la lecture suivante, et l'interface le dit. Un échec garde la dernière release connue, avec sa date de vérification.
+- Les brouillons, les versions bêta et les tags hors `vMAJEUR.MINEUR.CORRECTIF` sont ignorés. Les notes s'affichent en texte ; aucun HTML n'est interprété.
+
+### 8 quater.2 Installation
+
+Le Manager ne remplace aucun fichier et n'en a pas le droit. Il écrit la version confirmée dans `/var/lib/monoops-update/request/`, puis démarre par D-Bus l'unité fournie `monoops-update.service`. La règle polkit `50-monoops-update.rules` ne lui accorde que le verbe `start` sur cette unité. L'unité lance `monoops-updater`, en root et sans argument :
+
+1. il prend un verrou, lit la demande et refuse une demande déjà traitée, une version inférieure ou égale à la sienne, ou différente de la dernière release ;
+2. il télécharge `SHA256SUMS`, `SHA256SUMS.sig` et l'archive de son architecture, avec des bornes de taille et de durée ;
+3. il vérifie la signature Ed25519 de `SHA256SUMS`, puis la somme de l'archive, puis chaque chemin de l'archive (un seul répertoire racine, fichiers et répertoires ordinaires, 1 Gio au plus) ;
+4. il vérifie l'espace libre (taille de la base + 512 Mio) et copie dans `/var/lib/monoops-update/previous` les programmes, l'interface, les unités, les règles et la base (`VACUUM INTO`, vérifiée) ;
+5. il lance le `install.sh` de l'archive avec `--payload` : première installation et mise à jour suivent la même procédure ;
+6. il attend que `/api/v1/health` annonce la nouvelle version **et** une base utilisable : 5 min pour répondre, le temps des migrations, puis 60 s pour la base. Trois redémarrages du service suffisent à conclure à un échec ;
+7. en cas d'échec à partir de l'étape 5, il remet les fichiers **et** la base, retire les fichiers ajoutés, redémarre l'ancienne version et la contrôle.
+
+- **Rien ne change avant l'étape 5.** Un arrêt de l'unité (`SIGTERM`) après celle-ci déclenche le même retour en arrière (10 min au plus).
+- La progression et le résultat sont écrits dans `/var/lib/monoops-update/status/`, que le Manager lit par son groupe. Le détail est dans `journalctl -u monoops-update`.
+- La version précédente reste dans `previous` jusqu'à la mise à jour suivante. Le retour volontaire n'est pas proposé.
+- `manager.yaml`, `manager.env` et la clé du coffre ne sont jamais modifiés.
+
+### 8 quater.3 Droits et confirmation
+
+- Rôle `admin` (`updates:manage`) pour vérifier et installer ; les autres comptes voient les versions. Aucun jeton d'API ne peut le faire.
+- Confirmation dans l'interface ; une version **majeure** exige de saisir son numéro, vérifié par le serveur.
+- Audit avant la demande (`manager`, version, `update`, `requested`) ; sans cette ligne, rien n'est lancé. Le résultat (`success` ou `failure`) est ajouté par le Manager redémarré.
+- Refus : mise à jour déjà en cours, sauvegarde ou restauration en cours, version qui n'est plus la dernière, release non signée ou sans archive pour la machine, réglage `self_update_enabled` à `false`, unité ou `polkitd` absents.
+
+### 8 quater.4 Signature des releases
+
+`SHA256SUMS` est publié au même endroit que l'archive : il détecte un téléchargement abîmé, pas une release falsifiée. Le workflow de release signe donc ce fichier avec une clé Ed25519. Les clés publiques acceptées (`backend/internal/releasesign/release_keys.pub`) sont compilées dans `monoops-updater`, qui refuse toute autre release. La clé privée est un secret de l'environnement GitHub `release`, dont le propriétaire approuve chaque publication ; il la crée lui-même avec `scripts/release/new-signing-key.sh` (README, « Signer les releases »). Sans clé enregistrée, le workflow s'arrête avant de construire quoi que ce soit.
+
+### 8 quater.5 Limites
+
+- `install.sh` lancé à la main vérifie la somme SHA-256, pas la signature.
+- Une installation antérieure à ce module n'a ni l'unité ni la règle : relancer une dernière fois la commande d'installation, que l'interface affiche.
+- Une coupure de courant entre l'installation et le contrôle laisse la nouvelle version en place, sans retour automatique ; la copie est dans `previous`.
+- Hors périmètre : installation sans clic, retour volontaire à une ancienne version, versions bêta, paquets du système.
+
 ## 9. Ordre de réalisation
 
 | Phase | Contenu | Prérequis |
@@ -303,6 +351,7 @@ Ajouté le 24 novembre 2026 à la demande du propriétaire du projet : détecter
 | 7 | Module C en lecture. **Livré** | Phase 2 |
 | 8 | WebAuthn, jetons d'API. **Livré** (8A : jetons ; 8B : WebAuthn comme second facteur) | Phase 1, HTTPS |
 | V | Module V : vulnérabilités des paquets (Grype) de la machine du Manager, placé après la phase 4. **Livré** (dpkg, apk et RPM à base SQLite) | Phase 4 (règle d'alerte) |
+| R | Module R : mise à jour de MonoOps depuis l'interface. **Livré** | Rôles (phase 1), polkit, releases signées |
 
 Chaque phase livre son contrat dans API_CONTRACTS.md, ses tables dans DATA_MODEL.md, ses risques dans SECURITY.md, ses tests, et retire la mention « à venir » de son entrée de navigation.
 
@@ -312,6 +361,8 @@ Aucune décision ouverte à ce jour.
 
 
 ### Décisions tranchées
+
+- **[D-15] Mise à jour depuis l'interface** — demandée par le propriétaire le 27 décembre 2026, conception validée par lui le même jour, avec signature des releases : lecture quotidienne de la dernière release et installation par l'unité root dédiée `monoops-update.service` (§ 8 quater). Contrairement aux autres actions privilégiées, les deux réglages sont activés par défaut : les désactiver obligerait chaque utilisateur à modifier `manager.yaml` avant d'en profiter, et l'action ne peut installer que la dernière release signée. Alternatives écartées : somme SHA-256 seule (un dépôt compromis donnerait root sur toutes les machines), Manager autorisé à écrire ses propres fichiers (contraire au § 2), installation automatique sans clic. Conception : `docs/superpowers/specs/2026-12-27-mise-a-jour-integree-design.md`.
 
 - **[D-1] Édition des tâches Cron** — mise en œuvre demandée par le propriétaire le 25 novembre 2026 (« fais tout ») ; modalités choisies par l'agent de développement, confirmées par le propriétaire le même jour : l'édition de Cron reste exclue (règle 3) ; à sa place, un catalogue fixe de tâches de maintenance planifiées par le Manager (comme les sauvegardes, D-12), dont un administrateur règle seulement l'horaire (quotidien ou hebdomadaire) et des paramètres choisis dans une liste ; chaque tâche démarre par D-Bus une unité fournie, que la règle polkit dédiée autorise une à une, verbe `start` seul ; audit de chaque réglage et de chaque exécution. Première tâche : « Nettoyage du journal système » (`monoops-journal-vacuum@<taille>M.service`, `journalctl --vacuum-size`, 256 Mio à 2 Gio ; unité sans capacités ni réseau, écriture limitée au journal). La sauvegarde, déjà planifiée par le module B, n'y est pas répétée. Alternatives écartées : édition de crontabs ou de timers (code arbitraire en root), tâches à commande paramétrable (même risque), nettoyage Docker (`prune`, exclu par la règle 7), mises à jour de paquets automatiques (hors du périmètre de supervision, et à confier à `unattended-upgrades`). Contrat : API_CONTRACTS.md § 4.13.
 
@@ -331,7 +382,7 @@ Aucune décision ouverte à ce jour.
 - **[D-12] Planification des sauvegardes** — tranchée le 24 novembre 2026 par le propriétaire du projet : le Manager tient l'horaire réglé dans l'interface et démarre lui-même `monoops-backup@backup.service` par D-Bus ; une sauvegarde manquée pendant un arrêt du Manager est lancée une fois à son redémarrage. Pas de timer systemd généré (§ 7.1).
 
 - **[D-11] Exécution de Grype** — tranchée le 24 novembre 2026 par le propriétaire du projet : unité systemd dédiée et durcie `monoops-vulnscan.service`, démarrée par le Manager par D-Bus avec une règle polkit limitée au verbe `start` sur cette unité (§ 8 ter.2).
-- **[D-10] Mise à jour de la base de Grype** — tranchée le 24 novembre 2026 par le propriétaire du projet : automatique, une fois par jour, vers l'infrastructure d'Anchore, désactivable ; seule communication sortante autorisée en plus des notifications (§ 8 ter.2).
+- **[D-10] Mise à jour de la base de Grype** — tranchée le 24 novembre 2026 par le propriétaire du projet : automatique, une fois par jour, vers l'infrastructure d'Anchore, désactivable ; seule communication sortante autorisée en plus des notifications (§ 8 ter.2), avant l'ajout de la lecture des releases (D-15).
 - **[D-9] Machines du module V** — tranchée le 24 novembre 2026 par le propriétaire du projet : MonoOps tourne sur une seule machine ; le module V n'analyse que celle-ci, sans agent ni hôte distant. La demande initiale (un agent Grype par machine supervisée) n'est pas retenue.
 
 - **[D-7] Rôle des actions d'alimentation** — tranchée le 23 novembre 2026 par le propriétaire du projet : `admin` uniquement, car elles interrompent tous les services. Les `operator` n'y ont pas accès, contrairement aux actions sur les services (§ 5.2).

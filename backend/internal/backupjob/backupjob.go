@@ -5,17 +5,15 @@
 package backupjob
 
 import (
-	"bytes"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
 	"monoops/backend/internal/domain"
+	"monoops/backend/internal/jsonfile"
 
 	"github.com/google/uuid"
 )
@@ -311,64 +309,14 @@ func ResultPath(runsDir string, operation domain.BackupOperation) string {
 	return filepath.Join(runsDir, string(operation)+".json")
 }
 
-// ReadStrict decodes one JSON document of at most limit bytes, refusing
-// unknown fields and trailing data.
+// ReadStrict decodes one JSON document of at most limit bytes.
 func ReadStrict(path string, limit int64, destination any) error {
-	file, err := os.Open(path)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = file.Close() }()
-	data, err := io.ReadAll(io.LimitReader(file, limit+1))
-	if err != nil {
-		return fmt.Errorf("read %s: %w", filepath.Base(path), err)
-	}
-	if int64(len(data)) > limit {
-		return fmt.Errorf("%s exceeds %d bytes", filepath.Base(path), limit)
-	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(destination); err != nil {
-		return fmt.Errorf("decode %s: %w", filepath.Base(path), err)
-	}
-	if decoder.More() {
-		return fmt.Errorf("%s has trailing data", filepath.Base(path))
-	}
-	return nil
+	return jsonfile.ReadStrict(path, limit, destination)
 }
 
-// WriteAtomic writes a JSON document through a temporary file renamed in
-// place, so that a reader never sees half a file.
+// WriteAtomic writes a JSON document that a reader never sees half written.
 func WriteAtomic(path string, value any, mode os.FileMode) error {
-	data, err := json.Marshal(value)
-	if err != nil {
-		return fmt.Errorf("encode %s: %w", filepath.Base(path), err)
-	}
-	temporary, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".*")
-	if err != nil {
-		return fmt.Errorf("create %s: %w", filepath.Base(path), err)
-	}
-	name := temporary.Name()
-	cleanup := func() { _ = os.Remove(name) }
-	if _, err := temporary.Write(data); err != nil {
-		_ = temporary.Close()
-		cleanup()
-		return fmt.Errorf("write %s: %w", filepath.Base(path), err)
-	}
-	if err := temporary.Chmod(mode); err != nil {
-		_ = temporary.Close()
-		cleanup()
-		return fmt.Errorf("chmod %s: %w", filepath.Base(path), err)
-	}
-	if err := temporary.Close(); err != nil {
-		cleanup()
-		return fmt.Errorf("close %s: %w", filepath.Base(path), err)
-	}
-	if err := os.Rename(name, path); err != nil {
-		cleanup()
-		return fmt.Errorf("rename %s: %w", filepath.Base(path), err)
-	}
-	return nil
+	return jsonfile.WriteAtomic(path, value, mode)
 }
 
 // Values lists the secret values, to hide them from the messages.

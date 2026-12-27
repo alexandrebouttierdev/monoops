@@ -45,4 +45,29 @@ if grep -q '^User=monoops$' "$root/deployments/systemd/monoops-docker-proxy.serv
   exit 1
 fi
 
+# Update from the interface: the release carries its installer and updater,
+# and monoops-updater runs the former without downloading anything.
+grep -q 'backup-runner updater' "$root/scripts/release/build.sh"
+grep -q 'install -m 0755 "$root/install.sh"' "$root/scripts/release/build.sh"
+grep -q 'ReadWritePaths=-/var/lib/monoops-update/request' "$root/deployments/systemd/monoops.service"
+grep -q 'monoops-update.service' "$root/uninstall.sh"
+grep -q '/usr/local/bin/monoops-updater' "$root/uninstall.sh"
+grep -q 'action.lookup("verb") === "start"' "$root/deployments/polkit/50-monoops-update.rules"
+# The exchange directories exist before the service that writes in them starts.
+update_tmpfiles_line="$(grep -n 'systemd-tmpfiles --create monoops-update.conf' "$root/install.sh" | cut -d: -f1)"
+start_line="$(grep -n '^  systemctl restart monoops.service' "$root/install.sh" | cut -d: -f1)"
+(( update_tmpfiles_line < start_line ))
+# Unknown options and missing directories are refused before anything else.
+expect_refusal() {
+  local want="$1" output
+  shift
+  if output="$(bash "$root/install.sh" "$@" 2>&1)" || ! grep -qF -- "$want" <<<"$output"; then
+    echo "install.sh $* : got '$output', want '$want'" >&2
+    exit 1
+  fi
+}
+expect_refusal "Option inconnue" --force
+expect_refusal "Usage" --payload
+expect_refusal "Usage" --payload /nonexistent/monoops_3.3.0_linux_amd64
+
 echo "installer checks: ok"

@@ -69,6 +69,9 @@ Ce document est le contrat exact de l'API implémentée. Toute différence entre
 | `POST /api/v1/users/{userID}/password` | admin | Réinitialise le mot de passe d'un compte (§ 3.1) |
 | `GET /api/v1/machine/power` | admin | Actions d'alimentation disponibles (§ 4.5) |
 | `POST /api/v1/machine/power/{action}` | admin | Redémarre ou éteint la machine (§ 4.5) |
+| `GET /api/v1/update` | oui | Version installée, dernière release, dernière mise à jour (§ 4.14) |
+| `POST /api/v1/update/check` | admin | Lit la dernière release maintenant (§ 4.14) |
+| `POST /api/v1/update` | admin | Installe la dernière release (§ 4.14) |
 | `GET /api/v1/journal/entries` | oui | Entrées du journal systemd, filtrées et paginées (§ 4.6) |
 | `GET /api/v1/journal/entry` | oui | Tous les champs d'une entrée, masqués (§ 4.6) |
 | `GET /api/v1/journal/boots` | oui | Démarrages enregistrés (§ 4.6) |
@@ -122,7 +125,7 @@ Ce document est le contrat exact de l'API implémentée. Toute différence entre
 | `GET /api/v1/backups/snapshots` | oui | Instantanés du dépôt (§ 4.10) |
 | `POST /api/v1/backups/ssh-key` | admin | Génère ou remplace la clé SSH du Manager pour les dépôts SFTP (§ 4.10) |
 
-Toutes les routes de supervision sont en lecture seule ; les seules écritures sont l'authentification, `PUT /api/v1/settings/retention`, la gestion des comptes, les demandes d'alimentation de la machine, les règles d'alerte, l'acquittement d'une alerte, les silences, les canaux de notification et le lancement d'un scan de vulnérabilités. La colonne « Session » indique `admin` pour les routes réservées au rôle administrateur, `operator` pour celles ouvertes aux opérateurs et administrateurs (§ 3.1). Une route inconnue sous `/api` répond `404 NOT_FOUND`, une méthode non prévue `405 METHOD_NOT_ALLOWED`, toujours au format d'erreur du § 8. Le journal système et les unités systemd ne sont lus qu'en lecture seule. Il n'existe aucune route d'Agent, d'hôte distant, de journaux de conteneurs, ni d'action Docker (création, suppression, démarrage, arrêt, restart, exec).
+Toutes les routes de supervision sont en lecture seule ; les seules écritures sont l'authentification, `PUT /api/v1/settings/retention`, la gestion des comptes, les demandes d'alimentation de la machine, les règles d'alerte, l'acquittement d'une alerte, les silences, les canaux de notification, le lancement d'un scan de vulnérabilités et la mise à jour de MonoOps. La colonne « Session » indique `admin` pour les routes réservées au rôle administrateur, `operator` pour celles ouvertes aux opérateurs et administrateurs (§ 3.1). Une route inconnue sous `/api` répond `404 NOT_FOUND`, une méthode non prévue `405 METHOD_NOT_ALLOWED`, toujours au format d'erreur du § 8. Le journal système et les unités systemd ne sont lus qu'en lecture seule. Il n'existe aucune route d'Agent, d'hôte distant, de journaux de conteneurs, ni d'action Docker (création, suppression, démarrage, arrêt, restart, exec).
 
 ### Paramètres de chemin
 
@@ -268,6 +271,7 @@ Décision D-14 (SPEC_ADMINISTRATION.md § 10) : un compte qui a enregistré une 
 {
   "status": "degraded",
   "service": "monoops",
+  "version": "3.3.0",
   "timestamp": "2026-11-21T20:58:00Z",
   "uptime": "12h0m0s",
   "database": "ok",
@@ -279,7 +283,9 @@ Décision D-14 (SPEC_ADMINISTRATION.md § 10) : un compte qui a enregistré une 
 ```
 
 - Toujours HTTP 200. `status` vaut `ok` seulement si `database`, `collectors.system.status` et `collectors.docker.status` valent tous `ok`, sinon `degraded`.
+- `version` : version du Manager, `dev` pour une construction locale.
 - `uptime` : durée Go arrondie à la seconde depuis le démarrage du processus.
+- Les réseaux autorisés (§ 3.3) s'appliquent, sauf aux requêtes venues de la machine elle-même : `monoops-updater` lit cette route après une mise à jour.
 - Aucun secret, chemin de fichier ou de socket.
 
 **États d'un collecteur** (`status`), communs à toute l'API :
@@ -867,6 +873,58 @@ Catalogue : `journal-vacuum`, « Nettoyage du journal système », qui démarre 
 
 `POST /api/v1/maintenance/tasks/{kind}/run` (`admin`) → `202 { "requested": true }` ; la demande est auditée (`run`, `requested`) avant d'être transmise, puis son résultat (`success` ou `failure`) ; une exécution planifiée est auditée avec l'acteur `schedule`. Une tâche déjà en cours : `409 ACTION_IN_PROGRESS` ; Manager en arrêt ou sans base : `503 MAINTENANCE_UNAVAILABLE`.
 
+### 4.14 Mise à jour de MonoOps
+
+Voir SPEC_ADMINISTRATION.md § 8 quater. Aucun jeton d'API n'accède à ces routes.
+
+`GET /api/v1/update` (tous les rôles), sans requête à GitHub :
+
+```json
+{
+  "currentVersion": "3.3.0",
+  "checkEnabled": true,
+  "checkedAt": "2026-12-27T09:00:00Z",
+  "checkFailure": null,
+  "latest": {
+    "version": "3.4.0", "publishedAt": "2026-12-26T10:00:00Z", "notes": "## MonoOps v3.4.0…",
+    "url": "https://github.com/alexandrebouttierdev/monoops/releases/tag/v3.4.0",
+    "newer": true, "major": false, "installable": true
+  },
+  "canInstall": true,
+  "unavailable": null,
+  "run": {
+    "id": "uuid", "from": "3.2.4", "to": "3.3.0", "state": "succeeded", "stage": "restart",
+    "failure": null, "rollback": null, "message": null,
+    "startedAt": "2026-12-20T09:00:00Z", "finishedAt": "2026-12-20T09:01:00Z"
+  }
+}
+```
+
+- `checkedAt` : dernière lecture réussie depuis le démarrage du Manager ; `latest` est `null` avant elle. `checkFailure` : cause d'échec de la dernière lecture, `unreachable`, `rate_limited` ou `invalid_release` ; `latest` garde alors la dernière release connue.
+- `newer` : plus récente que `currentVersion` (toujours faux pour une construction locale). `major` : change le numéro majeur. `installable` : release signée, avec une archive pour cette machine. `notes` : texte Markdown à ne jamais interpréter comme du HTML.
+- `canInstall` faux, `unavailable` en donne la cause : `disabled` (`self_update_enabled`), `development_build`, `not_installed` (unité absente), `polkit_missing`, `systemd_unavailable`.
+- `run` : dernière mise à jour demandée depuis l'interface, `null` s'il n'y en a pas. `state` : `running`, `succeeded`, `failed`. `stage` : `starting`, `download`, `verify`, `backup`, `install`, `restart`, `rollback`. `failure` : `interrupted`, `invalid_request`, `release_unreachable`, `version_changed`, `invalid_signature`, `invalid_checksum`, `invalid_archive`, `not_enough_space`, `backup_failed`, `install_failed`, `new_version_unhealthy`. `rollback` : `done` ou `failed` si l'installation avait commencé, sinon `null`. `message` : détail technique en anglais, 500 octets au plus. `from` est `null` tant que `monoops-updater` n'a rien écrit.
+- Le Manager redémarre pendant l'étape `restart` : l'interface doit accepter l'absence de réponse et continuer à interroger la route.
+
+`POST /api/v1/update/check` (`admin`), sans corps → `200`, même document. Une seconde demande dans les 30 s renvoie l'état connu sans interroger GitHub.
+
+`POST /api/v1/update` (`admin`) avec `{ "version": "3.4.0", "confirmation": "" }` → `202 { "requested": true, "version": "3.4.0" }` une fois l'unité lancée. `confirmation` doit répéter le numéro si la version est majeure. Refus :
+
+| Réponse | Cas |
+|---|---|
+| `400 VALIDATION_ERROR` | Version absente ou hors `MAJEUR.MINEUR.CORRECTIF`, champ inconnu |
+| `400 UPDATE_CONFIRMATION_MISMATCH` | Version majeure sans son numéro en confirmation |
+| `409 UPDATES_DISABLED` | `self_update_enabled` à `false` |
+| `409 UPDATE_VERSION_CHANGED` | La version n'est pas la dernière release connue |
+| `409 UPDATE_NOT_INSTALLABLE` | Release non signée, sans archive pour la machine ou pas plus récente |
+| `409 ACTION_IN_PROGRESS` | Une mise à jour est en cours |
+| `409 BACKUP_IN_PROGRESS` | Une opération de sauvegarde est en cours |
+| `503 UPDATER_UNAVAILABLE` | Unité absente, `polkitd` absent, systemd injoignable, construction locale |
+| `503 UPDATE_REFUSED` | polkit refuse le démarrage (règle absente) |
+| `500 UPDATE_FAILED` | Demande impossible à enregistrer ou à auditer |
+
+La demande est auditée avant le démarrage de l'unité (`manager` / version / `update`, `requested`), puis son résultat (`success` ou `failure`). Sans base de données, les trois routes répondent `503 UPDATES_UNAVAILABLE`.
+
 ## 5. Métriques
 
 ### 5.1 Échantillon
@@ -1203,6 +1261,14 @@ Les routes sont versionnées sous `/api/v1`. Un changement incompatible (champ s
 | `SCAN_RATE_LIMITED` | 429 | Scan manuel moins de 5 min après le précédent |
 | `VULNERABILITIES_UNAVAILABLE` | 503 | Module des vulnérabilités arrêté (base de données indisponible) |
 | `VULNERABILITIES_FAILED` | 500 | Lecture ou lancement des scans en échec |
+| `UPDATES_UNAVAILABLE` | 503 | Mises à jour indisponibles (base de données absente) |
+| `UPDATES_DISABLED` | 409 | Installation depuis l'interface désactivée par la configuration |
+| `UPDATE_CONFIRMATION_MISMATCH` | 400 | Numéro d'une version majeure non confirmé |
+| `UPDATE_VERSION_CHANGED` | 409 | Version différente de la dernière release connue |
+| `UPDATE_NOT_INSTALLABLE` | 409 | Release non signée, sans archive pour la machine ou pas plus récente |
+| `UPDATER_UNAVAILABLE` | 503 | Unité de mise à jour absente ou systemd injoignable |
+| `UPDATE_REFUSED` | 503 | polkit refuse de démarrer la mise à jour |
+| `UPDATE_FAILED` | 500 | Demande de mise à jour impossible à enregistrer |
 | `ALERTS_FAILED` | 500 | Lecture ou écriture des alertes en échec |
 | `INTERNAL_ERROR` | 500 | Autre erreur serveur |
 

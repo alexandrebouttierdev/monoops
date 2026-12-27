@@ -1,0 +1,14 @@
+// MonoOps: lets the monoops account start the monoops-update.service unit,
+// and nothing else (SPEC_ADMINISTRATION.md § 8 quater): no other unit, no
+// stop, restart, reload, enable nor daemon-reload. The unit installs only
+// the latest signed release of MonoOps.
+//
+// Install as root:root 0644 in /etc/polkit-1/rules.d/.
+polkit.addRule(function (action, subject) {
+    if (action.id === "org.freedesktop.systemd1.manage-units" &&
+        subject.user === "monoops" &&
+        action.lookup("unit") === "monoops-update.service" &&
+        action.lookup("verb") === "start") {
+        return polkit.Result.YES;
+    }
+});

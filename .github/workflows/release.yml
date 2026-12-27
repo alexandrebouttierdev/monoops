@@ -2,12 +2,17 @@ name: Release
 
 # Every push to main publishes a release: the version follows the
 # Conventional Commits since the last v* tag (scripts/release/next-version.sh).
+#
+# Two jobs: "build" verifies and builds without any secret, "publish" signs
+# and publishes. The signing key is a secret of the "release" environment,
+# whose reviewers approve each publication: monoops-updater installs only what
+# this key signed (docs/SPEC_ADMINISTRATION.md § 8 quater).
 on:
   push:
     branches: [main]
 
 permissions:
-  contents: write # create the tag and the release
+  contents: read
 
 # One release at a time; a push waiting behind another is released with it.
 concurrency:
@@ -15,13 +20,22 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release:
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0 # the whole history and its tags, for the version and the notes
+      # Said now rather than after the whole build.
+      - name: Check that a signing key is trusted
+        run: |
+          if ! grep -qvE '^(#|$)' backend/internal/releasesign/release_keys.pub; then
+            echo "::error::No signing key yet: run scripts/release/new-signing-key.sh and follow its steps (README.md)."
+            exit 1
+          fi
       - uses: actions/setup-go@v6
         with:
           go-version: "1.26.12"
@@ -67,13 +81,50 @@ jobs:
           REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
         run: scripts/release/notes.sh "$VERSION" "$REPOSITORY_URL" > notes.md
 
-      - name: Publish the release
+      - uses: actions/upload-artifact@v4
         if: steps.version.outputs.version != ''
+        with:
+          name: release
+          path: |
+            dist/*.tar.gz
+            dist/SHA256SUMS
+            notes.md
+          if-no-files-found: error
+          retention-days: 30 # as long as an approval can wait
+
+  publish:
+    needs: build
+    if: needs.build.outputs.version != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
+    permissions:
+      contents: write # create the tag and the release
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with:
+          go-version: "1.26.12"
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+
+      - name: Check the archives
+        working-directory: dist
+        run: sha256sum --check --strict SHA256SUMS
+
+      # Fails when the key is missing or not trusted by monoops-updater.
+      - name: Sign the checksums
+        env:
+          MONOOPS_RELEASE_SIGNING_KEY: ${{ secrets.MONOOPS_RELEASE_SIGNING_KEY }}
+        run: go -C backend run ./cmd/release-sign sign "$GITHUB_WORKSPACE/dist/SHA256SUMS"
+
+      - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ steps.version.outputs.version }}
+          VERSION: ${{ needs.build.outputs.version }}
         run: |
-          gh release create "v$VERSION" dist/*.tar.gz dist/SHA256SUMS \
+          gh release create "v$VERSION" dist/*.tar.gz dist/SHA256SUMS dist/SHA256SUMS.sig \
             --target "$GITHUB_SHA" \
             --title "MonoOps v$VERSION" \
             --notes-file notes.md

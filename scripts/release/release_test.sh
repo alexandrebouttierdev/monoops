@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Tests next-version.sh and notes.sh against a throwaway Git repository.
+# Tests next-version.sh and notes.sh against a throwaway Git repository, and
+# new-signing-key.sh on a copy of the signing command.
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -63,6 +64,35 @@ for want in "### Changements majeurs" "- feat(api)!: remove a route (" "### Nouv
     failures=$((failures + 1))
   fi
 done
+
+# The signing key: private outside the repository, public in the trusted list,
+# and a signature accepted with this pair only.
+copy="$repo/copy"
+mkdir -p "$copy/scripts/release" "$copy/backend/cmd" "$copy/backend/internal"
+cp "$here/new-signing-key.sh" "$copy/scripts/release/"
+cp "$here"/../../backend/go.{mod,sum} "$copy/backend/"
+cp -R "$here/../../backend/cmd/release-sign" "$copy/backend/cmd/"
+cp -R "$here/../../backend/internal/releasesign" "$copy/backend/internal/"
+trusted="$copy/backend/internal/releasesign/release_keys.pub"
+before=$(grep -cvE '^(#|$)' "$trusted" || true)
+if "$copy/scripts/release/new-signing-key.sh" "$copy/private.key" >/dev/null 2>&1 || [[ -e "$copy/private.key" ]]; then
+  echo "FAIL signing key: a private key in the repository must be refused" >&2
+  failures=$((failures + 1))
+fi
+output=$("$copy/scripts/release/new-signing-key.sh" "$repo/private.key")
+if [[ $(grep -cvE '^(#|$)' "$trusted") -ne $((before + 1)) || $(stat -c %a "$repo/private.key") != 600 ]]; then
+  echo "FAIL signing key: want one more public key and a 0600 private key" >&2
+  failures=$((failures + 1))
+fi
+if grep -qF -- "$(cat "$repo/private.key")" <<<"$output" || grep -qF -- "$(cat "$repo/private.key")" "$trusted"; then
+  echo "FAIL signing key: the private key must not be shown nor committed" >&2
+  failures=$((failures + 1))
+fi
+echo "sums" > "$repo/SHA256SUMS"
+if ! MONOOPS_RELEASE_SIGNING_KEY=$(cat "$repo/private.key") go -C "$copy/backend" run ./cmd/release-sign sign "$repo/SHA256SUMS" >/dev/null || [[ ! -s "$repo/SHA256SUMS.sig" ]]; then
+  echo "FAIL signing key: the checksums could not be signed" >&2
+  failures=$((failures + 1))
+fi
 
 if ((failures > 0)); then
   exit 1

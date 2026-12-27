@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -76,25 +77,94 @@ func NewController(connect Connector) *Controller {
 // context bounds the whole action. Failures are *domain.UnitActionError; a
 // unit that ends failed returns its state with ActionUnitFailed.
 func (c *Controller) Act(ctx context.Context, name string, verb domain.UnitVerb) (domain.UnitStableState, error) {
-	method, ok := verbMethods[verb]
-	if !ok {
-		return domain.UnitStableState{}, domain.ErrInvalidUnitVerb
-	}
-	conn, err := c.connect(ctx)
+	conn, job, err := c.request(ctx, name, verb)
 	if err != nil {
-		return domain.UnitStableState{}, actionError(ctx, domain.ActionUnavailable, fmt.Errorf("connect to the system bus: %w", err))
+		return domain.UnitStableState{}, err
 	}
 	defer func() { _ = conn.Close() }()
-	var job dbus.ObjectPath
-	// The flag 0 never asks polkit for an interactive authentication.
-	err = conn.Object(busName, managerPath).CallWithContext(ctx, managerInterface+"."+method, 0, name, "replace").Store(&job)
-	if err != nil {
-		return domain.UnitStableState{}, classifyAction(ctx, err)
-	}
 	if err := c.waitJob(ctx, conn, job); err != nil {
 		return domain.UnitStableState{}, err
 	}
 	return c.waitStable(ctx, conn, name)
+}
+
+// Request asks for the verb and returns once systemd accepted the job,
+// without following the unit: the update unit outlives the Manager, which
+// it restarts. Failures are *domain.UnitActionError.
+func (c *Controller) Request(ctx context.Context, name string, verb domain.UnitVerb) error {
+	conn, _, err := c.request(ctx, name, verb)
+	if err != nil {
+		return err
+	}
+	return conn.Close()
+}
+
+// request queues the job; the caller closes the connection it returns.
+func (c *Controller) request(ctx context.Context, name string, verb domain.UnitVerb) (*dbus.Conn, dbus.ObjectPath, error) {
+	method, ok := verbMethods[verb]
+	if !ok {
+		return nil, "", domain.ErrInvalidUnitVerb
+	}
+	conn, err := c.connect(ctx)
+	if err != nil {
+		return nil, "", actionError(ctx, domain.ActionUnavailable, fmt.Errorf("connect to the system bus: %w", err))
+	}
+	var job dbus.ObjectPath
+	// The flag 0 never asks polkit for an interactive authentication.
+	err = conn.Object(busName, managerPath).CallWithContext(ctx, managerInterface+"."+method, 0, name, "replace").Store(&job)
+	if err != nil {
+		_ = conn.Close()
+		return nil, "", classifyAction(ctx, err)
+	}
+	return conn, job, nil
+}
+
+// Active reports whether the unit is running or changing state. A unit
+// that systemd has not loaded is not running.
+func (c *Controller) Active(ctx context.Context, name string) (bool, error) {
+	conn, err := c.connect(ctx)
+	if err != nil {
+		return false, fmt.Errorf("%w: %v", domain.ErrSystemdUnavailable, err)
+	}
+	defer func() { _ = conn.Close() }()
+	var path dbus.ObjectPath
+	if err := conn.Object(busName, managerPath).CallWithContext(ctx, managerInterface+".GetUnit", 0, name).Store(&path); err != nil {
+		if isNamed(err, vanished) {
+			return false, nil
+		}
+		return false, translate("get unit", err)
+	}
+	state, err := readState(ctx, conn.Object(busName, path))
+	if isNamed(err, vanished) {
+		return false, nil
+	}
+	if err != nil {
+		return false, translate("read unit state", err)
+	}
+	return state.ActiveState == "active" || transitional[state.ActiveState], nil
+}
+
+// polkitName is the bus name of the polkit daemon, started on demand.
+const polkitName = "org.freedesktop.PolicyKit1"
+
+// HasPolkit reports whether polkit is installed: without it systemd refuses
+// every request of an unprivileged account.
+func HasPolkit(ctx context.Context, connect Connector) (bool, error) {
+	conn, err := connect(ctx)
+	if err != nil {
+		return false, fmt.Errorf("%w: %v", domain.ErrSystemdUnavailable, err)
+	}
+	defer func() { _ = conn.Close() }()
+	for _, method := range []string{"ListActivatableNames", "ListNames"} {
+		var names []string
+		if err := conn.BusObject().CallWithContext(ctx, "org.freedesktop.DBus."+method, 0).Store(&names); err != nil {
+			return false, translate("list bus names", err)
+		}
+		if slices.Contains(names, polkitName) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (c *Controller) waitJob(ctx context.Context, conn *dbus.Conn, job dbus.ObjectPath) error {

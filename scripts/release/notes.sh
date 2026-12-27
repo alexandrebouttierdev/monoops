@@ -33,9 +33,11 @@ cat <<NOTES
 ### Installation
 
 Archives pour Linux \`amd64\` et \`arm64\` : binaires \`monoops\`,
-\`monoops-docker-proxy\` et \`monoops-backup-runner\`, interface compilée
-(\`frontend/dist\`), unités systemd, configuration et règles polkit. Vérifier l'archive avec \`sha256sum -c SHA256SUMS\`,
-puis suivre la section « Installation » du README.
+\`monoops-docker-proxy\`, \`monoops-backup-runner\` et \`monoops-updater\`, interface
+compilée (\`frontend/dist\`), unités systemd, configuration, règles polkit et
+\`install.sh\`. Vérifier l'archive avec \`sha256sum -c SHA256SUMS\`, puis suivre la
+section « Installation » du README. \`SHA256SUMS.sig\` est la signature que vérifie
+la mise à jour depuis l'interface.
 NOTES
 if [[ -n "$repository" && -n "$last" ]]; then
   echo
