@@ -4,6 +4,9 @@ import type { UpdateRun, UpdateStage, UpdateStatus, UpdaterReason } from './api/
 export const installCommand =
   'curl -fsSL https://raw.githubusercontent.com/alexandrebouttierdev/monoops/main/install.sh | sudo bash'
 
+/** Replaces the image of a Docker installation (deployments/docker). */
+export const composeUpdateCommand = 'docker compose pull && docker compose up -d'
+
 /** Numeric order of two MAJOR.MINOR.PATCH versions; 0 when one is not a version. */
 export function compareVersions(a: string, b: string): number {
   const pattern = /^(\d+)\.(\d+)\.(\d+)$/
@@ -43,30 +46,34 @@ export function checkFailureText(status: UpdateStatus): string | null {
 
 export type UpdateObstacle = {
   text: string
-  /** The installer solves it: the command is shown with it. */
-  command: boolean
+  /** The command that solves it, if any. */
+  command: string | null
 }
 
 const obstacles: Record<UpdaterReason, UpdateObstacle> = {
   disabled: {
     text: "L'installation depuis l'interface est désactivée dans la configuration du Manager (self_update_enabled). Pour mettre à jour à la main, lancez cette commande sur la machine :",
-    command: true,
+    command: installCommand,
   },
   development_build: {
     text: "Cette version a été compilée localement : elle ne se met pas à jour depuis l'interface.",
-    command: false,
+    command: null,
   },
   not_installed: {
     text: "Cette installation date d'avant la mise à jour depuis l'interface. Lancez une dernière fois la commande d'installation sur la machine ; vos données et votre configuration sont conservées :",
-    command: true,
+    command: installCommand,
   },
   polkit_missing: {
     text: "polkit n'est pas installé sur la machine : le Manager ne peut pas lancer la mise à jour. Installez le paquet polkitd, ou mettez à jour à la main avec cette commande :",
-    command: true,
+    command: installCommand,
   },
   systemd_unavailable: {
     text: "systemd n'est pas joignable : la mise à jour ne peut pas être lancée depuis l'interface.",
-    command: false,
+    command: null,
+  },
+  container: {
+    text: 'MonoOps est installé avec Docker : son image se remplace depuis la machine. Dans le dossier de compose.yaml, lancez :',
+    command: composeUpdateCommand,
   },
 }
 
@@ -77,7 +84,7 @@ export function updateObstacle(status: UpdateStatus): UpdateObstacle | null {
   if (!status.latest.installable) {
     return {
       text: "Cette release n'est pas signée ou n'a pas d'archive pour cette machine : elle ne peut pas être installée depuis l'interface.",
-      command: false,
+      command: null,
     }
   }
   return null

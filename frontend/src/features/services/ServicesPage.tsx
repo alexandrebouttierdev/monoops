@@ -69,6 +69,8 @@ export function ServicesPage() {
         <Notice>
           systemd n&apos;est pas joignable sur le bus système de la machine : l&apos;inventaire des
           services est indisponible. Le reste du Manager fonctionne.
+          {inventory.inContainer &&
+            " Dans une installation Docker, cet accès s'active avec le fichier compose.systemd.yaml (voir le README)."}
         </Notice>
       )}
       {inventory.outdated && (

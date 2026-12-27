@@ -400,3 +400,34 @@ func TestJournalctlRangeWithACursor(t *testing.T) {
 		t.Fatalf("follow in a range = %v, %v; want 11 up to 24, the end of the range", messageNumbers(newer), err)
 	}
 }
+
+func TestTheJournalOfAMountedMachine(t *testing.T) {
+	root := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(root, "etc"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	groups := func(content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, "etc", "group"), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	groups("root:x:0:\nsystemd-journal:x:" + fmt.Sprint(os.Getegid()) + ":\n")
+	reader := NewAt("journalctl", root)
+	if got := reader.base("--list-boots"); !slices.Equal(got, []string{"--no-pager", "--quiet", "--root=" + root, "--list-boots"}) {
+		t.Errorf("arguments = %q", got)
+	}
+	if !reader.FullAccess() {
+		t.Error("a member of the group of the machine has a partial access")
+	}
+	if os.Geteuid() == 0 {
+		return // root reads everything
+	}
+	// The groups of this system do not count, nor a malformed line.
+	for _, content := range []string{"", "systemd-journal:x:4294967294:\nadm:x:4294967293:\n", "systemd-journal:x\nadm:x:none:\n"} {
+		groups(content)
+		if NewAt("journalctl", root).FullAccess() {
+			t.Errorf("full access with the groups %q", content)
+		}
+	}
+}

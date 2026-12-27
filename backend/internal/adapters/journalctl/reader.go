@@ -15,6 +15,7 @@ import (
 	"os"
 	"os/exec"
 	"os/user"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -52,6 +53,8 @@ type Reader struct {
 	// directory reads journal files from a directory instead of the
 	// system journal; tests only.
 	directory string
+	// root is where the root of the machine is mounted: "" natively.
+	root string
 }
 
 var _ ports.JournalReader = (*Reader)(nil)
@@ -66,15 +69,56 @@ func Find() (string, error) {
 }
 
 // New returns a reader running binary.
-func New(binary string) *Reader {
-	return &Reader{binary: binary, fullAccess: hasFullAccess(), slots: make(chan struct{}, maxProcesses), timeout: callTimeout}
+func New(binary string) *Reader { return NewAt(binary, "/") }
+
+// NewAt returns a reader of the journal of the machine whose root is mounted
+// at root, "/" natively.
+func NewAt(binary, root string) *Reader {
+	reader := &Reader{binary: binary, slots: make(chan struct{}, maxProcesses), timeout: callTimeout}
+	lookup := lookupGroup
+	if root != "/" {
+		reader.root = root
+		lookup = groupsOf(filepath.Join(root, "etc", "group"))
+	}
+	reader.fullAccess = hasFullAccess(lookup)
+	return reader
 }
 
 func (r *Reader) FullAccess() bool { return r.fullAccess }
 
+// lookupGroup returns the number of a group of this system.
+func lookupGroup(name string) (int, bool) {
+	group, err := user.LookupGroup(name)
+	if err != nil {
+		return 0, false
+	}
+	gid, err := strconv.Atoi(group.Gid)
+	return gid, err == nil
+}
+
+// groupsOf reads the groups of the machine in its group file: in a
+// container, the same name may have another number, and the files of the
+// journal carry the one of the machine.
+func groupsOf(file string) func(name string) (int, bool) {
+	return func(name string) (int, bool) {
+		content, err := os.ReadFile(file)
+		if err != nil {
+			return 0, false
+		}
+		for line := range strings.Lines(string(content)) {
+			fields := strings.Split(strings.TrimSpace(line), ":")
+			if len(fields) >= 3 && fields[0] == name {
+				gid, err := strconv.Atoi(fields[2])
+				return gid, err == nil
+			}
+		}
+		return 0, false
+	}
+}
+
 // hasFullAccess tells whether this process can read the whole journal:
 // root, or a member of systemd-journal or adm.
-func hasFullAccess() bool {
+func hasFullAccess(lookup func(name string) (int, bool)) bool {
 	if os.Geteuid() == 0 {
 		return true
 	}
@@ -83,11 +127,7 @@ func hasFullAccess() bool {
 		return false
 	}
 	for _, name := range []string{"systemd-journal", "adm"} {
-		group, err := user.LookupGroup(name)
-		if err != nil {
-			continue
-		}
-		if gid, err := strconv.Atoi(group.Gid); err == nil && (slices.Contains(groups, gid) || os.Getegid() == gid) {
+		if gid, found := lookup(name); found && (slices.Contains(groups, gid) || os.Getegid() == gid) {
 			return true
 		}
 	}
@@ -142,6 +182,9 @@ func (r *Reader) base(args ...string) []string {
 	base := []string{"--no-pager", "--quiet"}
 	if r.directory != "" {
 		base = append(base, "--directory="+r.directory)
+	}
+	if r.root != "" {
+		base = append(base, "--root="+r.root)
 	}
 	return append(base, args...)
 }

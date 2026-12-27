@@ -97,9 +97,11 @@ Le Frontend consomme exclusivement l'API REST de même origine. Il suit la même
 
 Les routes, DTO et limites sont décrits dans [API_CONTRACTS.md](./API_CONTRACTS.md). Le navigateur ne reçoit ni identifiants Docker ni accès à la base SQLite.
 
-## 8. Déploiement Debian
+## 8. Déploiement
 
-Le Manager est un service natif Debian 13, avec un utilisateur système dédié sans appartenance directe au groupe `docker`, un fichier de configuration protégé, un accès au proxy Docker local et un répertoire d'état `/var/lib/monoops` contenant la base SQLite. Le Frontend compilé est servi par le Manager ou par un serveur local de même origine. Production ne requiert ni Docker Compose ni serveur de base de données.
+### 8.1 Natif
+
+Le Manager est un service natif Debian 13, avec un utilisateur système dédié sans appartenance directe au groupe `docker`, un fichier de configuration protégé, un accès au proxy Docker local et un répertoire d'état `/var/lib/monoops` contenant la base SQLite. Le Frontend compilé est servi par le Manager ou par un serveur local de même origine. L'installation native ne requiert ni Docker Compose ni serveur de base de données.
 
 L'arborescence cible ne comprend qu'un module Backend Go et le Frontend :
 
@@ -113,8 +115,19 @@ monoops/
 │   └── go.mod
 ├── frontend/
 ├── deployments/systemd/       # Manager et proxy Docker restreint
+├── deployments/docker/        # image et fichiers Compose
 ├── docs/
 └── scripts/
 ```
 
 Le Manager sert le contenu compilé de `frontend/dist` depuis la même origine. Le proxy est socket-activé par systemd ; son unité est séparée du Manager. Voir le [README](../README.md) pour la préparation des comptes, la configuration et l'installation.
+
+### 8.2 Avec Docker
+
+Les mêmes binaires, pris dans l'archive de release, tournent dans une image Debian (`deployments/docker/Dockerfile`). `host_root` (`/` par défaut, `/host` dans l'image) est la seule différence pour le code : c'est la racine de la machine surveillée.
+
+- `cmd/manager` la transmet aux adaptateurs : collecteur système (`HOST_PROC`, `HOST_SYS`… de gopsutil), journal (`journalctl --root=`, groupes lus dans le `etc/group` de la machine), crontabs. Le fuseau horaire vient du `etc/localtime` de la machine, pour que les horaires affichés soient les siens.
+- Un volume dont le montage n'est pas visible dans le conteneur est ignoré : sa taille serait celle du volume parent.
+- `network_mode: host` et `uts: host` donnent les interfaces et le nom de la machine ; le Manager écoute donc sur le port de la machine, comme en natif.
+- `Config.InContainer()` vaut vrai dès que `host_root` n'est pas `/`. Les modules qui démarrent une unité fournie (vulnérabilités, sauvegardes, maintenance) ne sont alors pas créés et leurs routes répondent `503 NOT_IN_CONTAINER` ; aucun travail planifié n'échoue en silence. `UpdateUsecase` annonce les versions sans pouvoir les installer.
+- Le proxy Docker est un second conteneur de la même image. Sans systemd, il ouvre lui-même son socket (`MONOOPS_DOCKER_PROXY_LISTEN`) dans un volume partagé avec le Manager.

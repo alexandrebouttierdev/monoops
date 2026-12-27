@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { loadState } from '../../hooks/loadState'
 import { useSession } from '../../hooks/useSession'
+import { getSettings } from '../../lib/api/monitoring'
 import { getUnit, listUnits } from '../../lib/api/services'
 import { useRefreshInterval } from '../../lib/refresh'
 import { canManageServices } from '../../lib/roles'
@@ -17,6 +18,7 @@ import {
   type UnitTypeFilter,
 } from '../../lib/services'
 import { unitActionChoices } from '../../lib/unitActions'
+import { settingsQueryKey } from '../settings/useSettings'
 import { useUnitAction } from './useUnitAction'
 
 /** Logic and view model of ServicesPage. The selected unit lives in the URL (?unit=). */
@@ -40,6 +42,13 @@ export function useServicesPage() {
     queryFn: () => getUnit(selectedName ?? ''),
     enabled: selectedName !== null,
     retry: false,
+  })
+
+  // Only without systemd: how to reach it depends on the installation.
+  const settingsQuery = useQuery({
+    queryKey: settingsQueryKey,
+    queryFn: getSettings,
+    enabled: inventoryQuery.data?.status === 'unavailable',
   })
 
   const allUnits = useMemo(() => inventoryQuery.data?.units ?? [], [inventoryQuery.data])
@@ -77,6 +86,7 @@ export function useServicesPage() {
       loaded: inventory !== undefined,
       status: inventory ? unitsStatusInfo(inventory.status) : null,
       unavailable: inventory?.status === 'unavailable',
+      inContainer: settingsQuery.data?.installation === 'container',
       // An error keeps the last inventory: it is shown as possibly outdated.
       outdated: inventory?.status === 'error' && inventory.collectedAt !== null,
       collectedAt: inventory?.collectedAt ?? null,

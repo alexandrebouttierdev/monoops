@@ -85,6 +85,19 @@ describe('VersionCard', () => {
     expect(screen.queryByRole('button', { name: /Mettre à jour|Vérifier/ })).not.toBeInTheDocument()
   })
 
+  it('gives the Docker command in a container', async () => {
+    vi.mocked(getUpdateStatus).mockResolvedValue({
+      ...status,
+      canInstall: false,
+      unavailable: 'container',
+    })
+    renderCard()
+    expect(
+      await screen.findByText('docker compose pull && docker compose up -d'),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /Mettre à jour/ })).not.toBeInTheDocument()
+  })
+
   it('asks for the number of a major version', async () => {
     vi.mocked(getUpdateStatus).mockResolvedValue({
       ...status,

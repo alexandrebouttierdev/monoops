@@ -50,7 +50,16 @@ type Config struct {
 	WebAuthnRPID    string
 	WebAuthnRPName  string
 	WebAuthnOrigins []string
+	// HostRoot is the root of the supervised machine as this process sees
+	// it: "/" for a native installation, the directory where the root of the
+	// machine is mounted, read-only, in a container.
+	HostRoot string
 }
+
+// InContainer tells whether the Manager runs in a container: the units it
+// ships for the machine (backups, scans, maintenance, updates) are then
+// absent.
+func (c Config) InContainer() bool { return c.HostRoot != "/" }
 
 func LoadConfig() (Config, error) {
 	v := viper.New()
@@ -114,6 +123,8 @@ func LoadConfig() (Config, error) {
 	v.SetDefault("webauthn_rp_id", "")
 	v.SetDefault("webauthn_rp_name", "MonoOps")
 	v.SetDefault("webauthn_origins", []string{})
+	// The container image sets it to /host (deployments/docker).
+	v.SetDefault("host_root", "/")
 
 	if err := v.ReadInConfig(); err != nil {
 		var notFound viper.ConfigFileNotFoundError
@@ -153,6 +164,7 @@ func LoadConfig() (Config, error) {
 		WebAuthnRPID:                   strings.ToLower(strings.TrimSpace(v.GetString("webauthn_rp_id"))),
 		WebAuthnRPName:                 strings.TrimSpace(v.GetString("webauthn_rp_name")),
 		WebAuthnOrigins:                v.GetStringSlice("webauthn_origins"),
+		HostRoot:                       v.GetString("host_root"),
 	}
 	if config.TLSCertFile != "" {
 		config.SessionSecure = true
@@ -165,6 +177,7 @@ func LoadConfig() (Config, error) {
 	if err := config.Validate(); err != nil {
 		return Config{}, err
 	}
+	config.HostRoot = filepath.Clean(config.HostRoot)
 	return config, nil
 }
 
@@ -224,6 +237,9 @@ func (c Config) Validate() error {
 	}
 	if !filepath.IsAbs(c.UpdateRequestPath) || !filepath.IsAbs(c.UpdateStatusPath) {
 		return fmt.Errorf("update request and status paths must be absolute")
+	}
+	if !filepath.IsAbs(c.HostRoot) {
+		return fmt.Errorf("host_root must be absolute")
 	}
 	return c.validateWebAuthn()
 }

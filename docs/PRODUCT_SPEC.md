@@ -17,7 +17,7 @@ Le Backend Go collecte directement les données système et découvre les conten
 - Frontend React/TypeScript/Vite avec Tailwind CSS, servi sur la même origine que l'API en production.
 - Base SQLite locale au Manager ; aucun accès direct depuis le navigateur.
 
-L'installation doit rester légère : un binaire, un fichier de base et le proxy Docker, sans Docker Compose ni service de base de données séparé.
+L'installation doit rester légère : un binaire, un fichier de base et le proxy Docker, sans service de base de données séparé. Elle se fait en natif (systemd) ou avec Docker Compose, au même rang (décision D-17) : la supervision est la même, et l'interface dit ce qu'une installation Docker n'a pas encore.
 
 ## 3. Fonctionnalités
 
@@ -88,6 +88,7 @@ Limites connues, à ne pas présenter comme fonctionnelles :
 - Modules d'administration (SPEC_ADMINISTRATION.md) : sont livrés les comptes multiples et les rôles (phase 1A), les sessions, le verrouillage, la politique de sécurité et le journal d'audit consultable (phase 1B), la double authentification par application TOTP et codes de secours avec son coffre de secrets (phase 1C), la lecture du journal système (phase 2, module J), la consultation des services système (phase 3, module S en lecture) et leurs actions en liste blanche (phase 5 : démarrer, arrêter, redémarrer, recharger, exécuter un timer, « Redémarrer » depuis une alerte, règle polkit générée), les alertes et leurs notifications (phase 4 : règles, cycle de vie, acquittement, indicateurs, silences, canaux Telegram, Discord, Gotify, ntfy, SMTP et webhook signé, regroupement et renotification), les sauvegardes restic (phase 6 : dépôt local, rest-server, S3 ou SFTP avec la clé SSH propre au Manager et la clé d'hôte épinglée, sauvegardes manuelles et planifiées, historique, instantanés, rétention, vérification, restauration en quarantaine ou, après simulation, à l'emplacement d'origine (D-2), catalogue de tâches de maintenance planifiées (D-1 : nettoyage du journal), archive téléchargeable (D-2), copie cohérente de bases SQLite (D-3), rattachement d'un dépôt existant, diff entre instantanés, copie vers un dépôt de copie), les vulnérabilités des paquets système (module V : Grype dans l'unité dédiée `monoops-vulnscan.service`, scans planifiés et manuels, onglet de la page Machine avec la marche à suivre pour corriger, synthèse du tableau de bord, règle d'alerte ; Debian, Ubuntu, Alpine et distributions RPM à base SQLite) les jetons d'API en lecture, puis avec des portées d'action (décision D-4) (phase 8A), les passkeys et clés FIDO2 comme second facteur (phase 8B) et, si la politique l'autorise, la connexion par passkey seule (décision D-14), les tâches planifiées en lecture seule (phase 7 : crontabs du système, scripts run-parts, timers, dernières exécutions, inspecteur d'expression) ainsi que le redémarrage et l'extinction de la machine (module M, désactivé par défaut). Aucune entrée de navigation ne reste « à venir ».
 - Aucun journal de conteneur.
 - Le passage de PostgreSQL à SQLite ne migre pas les données existantes.
+- Installation avec Docker : sauvegardes, vulnérabilités, tâches de maintenance et actions sur les services absentes, faute d'unités systemd fournies ; mise à jour annoncée, à lancer sur la machine ; services systemd visibles avec `compose.systemd.yaml` seulement. Docker rootless, Podman et SELinux non essayés.
 - La mise à jour de MonoOps depuis l'interface (SPEC_ADMINISTRATION.md § 8 quater) n'installe que la dernière release signée, sur un clic ; pas d'installation automatique, de version bêta ni de retour volontaire à une ancienne version.
 
 ## 7. Décisions produit
@@ -102,6 +103,7 @@ Ouvertes : voir SPEC_ADMINISTRATION.md § 10.
 
 ## 8. Historique
 
+- 27 décembre 2026 : installation avec Docker, au même rang que l'installation native (décision D-17).
 - 27 décembre 2026 : lecture de la dernière release de MonoOps et mise à jour depuis l'interface, avec releases signées (décision D-15).
 - 2.3 — 23 novembre 2026 : sessions consultables et révocables, expiration par inactivité, verrouillage de compte, réseaux autorisés, journal d'audit consultable et exportable, audit des refus (phase 1B) ; réinitialisation de mot de passe par un administrateur et changement imposé du mot de passe par défaut ; coffre de secrets, double authentification TOTP, codes de secours et second facteur exigible des administrateurs (phase 1C) ; lecture du journal système par `journalctl` (phase 2) ; services système en lecture par D-Bus et événements d'échec des unités (phase 3).
 - 2.2 — 23 novembre 2026 : comptes multiples, rôles `viewer` / `operator` / `admin`, mot de passe initial à changer, rétention réservée aux administrateurs (phase 1A des modules d'administration) ; redémarrage et extinction de la machine par logind et polkit, réservés aux administrateurs et désactivés par défaut (module M).

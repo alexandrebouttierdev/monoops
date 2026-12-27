@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { RouterProvider } from 'react-router-dom'
 import { router } from './app/router'
-import { ApiError, isUnauthenticated } from './lib/api/client'
+import { ApiError, isModuleAbsent, isUnauthenticated } from './lib/api/client'
 import { RefreshProvider } from './lib/refresh'
 import { ThemeProvider } from './lib/theme'
 import '@fontsource-variable/instrument-sans'
@@ -26,9 +26,11 @@ const queryClient: QueryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
-      // Client errors (4xx) are final; only network/5xx failures are retried once.
+      // Client errors (4xx) and absent modules are final; only network/5xx
+      // failures are retried once.
       retry: (failureCount, error) =>
         failureCount < 1 &&
+        !isModuleAbsent(error) &&
         !(error instanceof ApiError && error.status >= 400 && error.status < 500),
     },
   },

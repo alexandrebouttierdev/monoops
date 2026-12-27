@@ -77,6 +77,7 @@ export type MonitoringSettings = {
   metricsRetentionDefaultDays: number
   metricsRetentionSource: 'config' | 'user'
   collectors: { system: CollectorStatus; docker: CollectorStatus }
+  installation: 'native' | 'container'
 }
 
 export type MetricStep = 'raw' | '1m' | '5m' | '1h'

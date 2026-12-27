@@ -119,7 +119,7 @@ function NewRelease({
           {model.obstacle.command && (
             <div className="flex flex-wrap items-center gap-2">
               <code className="min-w-0 flex-1 break-all rounded-md bg-surface px-3 py-2 font-mono text-[13px] text-text-primary">
-                {model.command}
+                {model.obstacle.command}
               </code>
               {model.canCopy && (
                 <Button size="sm" onClick={model.copyCommand}>

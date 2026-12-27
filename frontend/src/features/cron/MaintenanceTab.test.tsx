@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../../lib/api/client'
 import {
   listMaintenanceTasks,
   runMaintenanceTask,
@@ -58,6 +59,16 @@ describe('MaintenanceTab', () => {
     vi.mocked(runMaintenanceTask).mockResolvedValue({ requested: true })
   })
   afterEach(() => vi.clearAllMocks())
+
+  it('says that a container has no maintenance, without an error', async () => {
+    vi.mocked(listMaintenanceTasks).mockRejectedValue(
+      new ApiError(503, 'Pas avec Docker.', 'NOT_IN_CONTAINER'),
+    )
+    renderTab()
+    expect(await screen.findByText('Entretien indisponible')).toBeInTheDocument()
+    expect(screen.getByText('Pas avec Docker.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
+  })
 
   it('schedules the journal cleanup with a size of the list', async () => {
     const user = userEvent.setup()

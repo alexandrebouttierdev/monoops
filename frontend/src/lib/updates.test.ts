@@ -3,6 +3,7 @@ import type { Release, UpdateRun, UpdateStatus } from './api/updates'
 import {
   checkFailureText,
   compareVersions,
+  installCommand,
   noteLines,
   updateNotice,
   updateObstacle,
@@ -87,7 +88,7 @@ describe('updateObstacle', () => {
   })
 
   it('gives the command when the installer solves it', () => {
-    expect(updateObstacle(status({ unavailable: 'not_installed' }))?.command).toBe(true)
+    expect(updateObstacle(status({ unavailable: 'not_installed' }))?.command).toBe(installCommand)
     expect(updateObstacle(status({ unavailable: 'polkit_missing' }))?.text).toContain('polkitd')
     expect(updateObstacle(status({ unavailable: 'disabled' }))?.text).toContain(
       'self_update_enabled',
@@ -97,7 +98,13 @@ describe('updateObstacle', () => {
   it('refuses a release without a signature', () => {
     const obstacle = updateObstacle(status({ latest: { ...release, installable: false } }))
     expect(obstacle?.text).toContain("n'est pas signée")
-    expect(obstacle?.command).toBe(false)
+    expect(obstacle?.command).toBeNull()
+  })
+
+  it('gives the Docker command in a container, never the installer', () => {
+    const obstacle = updateObstacle(status({ unavailable: 'container' }))
+    expect(obstacle?.command).toBe('docker compose pull && docker compose up -d')
+    expect(obstacle?.text).toContain('Docker')
   })
 })
 

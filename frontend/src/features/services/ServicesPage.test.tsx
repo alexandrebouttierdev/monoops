@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getSettings, type MonitoringSettings } from '../../lib/api/monitoring'
 import type { SystemUnit, UnitDetail, UnitInventory } from '../../lib/api/services'
 import { getLastUnitAction, getUnit, listUnits, requestUnitAction } from '../../lib/api/services'
 import { RefreshProvider } from '../../lib/refresh'
@@ -15,6 +16,22 @@ vi.mock('../../lib/api/services', async (importOriginal) => ({
   requestUnitAction: vi.fn(),
   getLastUnitAction: vi.fn(),
 }))
+
+vi.mock('../../lib/api/monitoring', () => ({ getSettings: vi.fn() }))
+
+function settings(installation: MonitoringSettings['installation']): MonitoringSettings {
+  const collector = { status: 'ok' as const, lastSuccessAt: null }
+  return {
+    systemCollectIntervalSeconds: 10,
+    dockerCollectIntervalSeconds: 15,
+    dockerDiscoveryIntervalSeconds: 30,
+    metricsRetentionDays: 7,
+    metricsRetentionDefaultDays: 7,
+    metricsRetentionSource: 'config',
+    collectors: { system: collector, docker: collector },
+    installation,
+  }
+}
 
 const session = vi.hoisted(() => ({ role: 'viewer' as 'viewer' | 'operator' | 'admin' }))
 vi.mock('../../hooks/useSession', () => ({
@@ -126,6 +143,7 @@ function unitNames() {
 
 describe('ServicesPage', () => {
   beforeEach(() => {
+    vi.mocked(getSettings).mockResolvedValue(settings('native'))
     session.role = 'viewer'
   })
   afterEach(() => vi.clearAllMocks())
@@ -186,6 +204,20 @@ describe('ServicesPage', () => {
     expect(screen.getByText('systemd indisponible')).toBeInTheDocument()
     expect(screen.queryByText("Aucune unité pour l'instant")).not.toBeInTheDocument()
     expect(screen.queryByText('Timers actifs')).not.toBeInTheDocument()
+    expect(screen.queryByText(/compose\.systemd\.yaml/)).not.toBeInTheDocument()
+  })
+
+  it('tells how to reach systemd from a container', async () => {
+    vi.mocked(getSettings).mockResolvedValue(settings('container'))
+    vi.mocked(listUnits).mockResolvedValue({
+      status: 'unavailable',
+      collectedAt: null,
+      counts: { total: 0, active: 0, failed: 0, activeTimers: 0 },
+      units: [],
+      manageableUnits: [],
+    })
+    renderPage()
+    expect(await screen.findByText(/compose\.systemd\.yaml/)).toBeInTheDocument()
   })
 
   it('lets an operator restart a unit of the allow list after confirmation', async () => {

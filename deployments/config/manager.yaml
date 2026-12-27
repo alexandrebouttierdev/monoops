@@ -45,3 +45,6 @@ backup_runs_dir: "/var/lib/monoops-backup/runs"
 # signature de la release, sauvegarde la version en place puis installe.
 update_check_enabled: true
 self_update_enabled: true
+# Racine de la machine surveillée. "/" en natif ; l'image Docker la fixe à
+# /host (deployments/docker). À ne pas changer dans une installation native.
+host_root: "/"

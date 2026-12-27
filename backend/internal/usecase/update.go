@@ -50,6 +50,8 @@ type UpdateConfig struct {
 	Arch           string
 	CheckEnabled   bool
 	InstallEnabled bool
+	// InContainer: the files belong to an image, which only Docker replaces.
+	InContainer bool
 }
 
 // UpdateStatus is what the interface shows about the versions.
@@ -130,6 +132,8 @@ func (u *UpdateUsecase) Status(ctx context.Context) UpdateStatus {
 
 func (u *UpdateUsecase) updater(ctx context.Context) domain.UpdaterReason {
 	switch {
+	case u.config.InContainer:
+		return domain.UpdaterContainer
 	case !u.config.InstallEnabled:
 		return domain.UpdaterDisabled
 	case u.current == nil:

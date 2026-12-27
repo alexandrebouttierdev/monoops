@@ -1,0 +1,21 @@
+# Facultatif : état des services systemd de la machine dans MonoOps.
+#
+# À activer dans .env, pour que toutes les commandes en tiennent compte :
+#
+#   COMPOSE_FILE=compose.yaml:compose.systemd.yaml
+#
+# Donne au Manager l'accès au bus système D-Bus de la machine, avec les droits
+# d'un compte ordinaire : lecture seule, sauf règle polkit ajoutée par
+# l'administrateur. D-Bus refuse un compte inconnu de la machine ; à créer une
+# fois :
+#
+#   sudo useradd --system --uid 10001 --user-group --no-create-home --shell /usr/sbin/nologin monoops
+#
+# Le profil AppArmor de Docker interdit D-Bus : il est retiré à ce conteneur
+# seulement. Les autres protections restent (compte ordinaire, aucune
+# capacité, système de fichiers en lecture seule).
+services:
+  monoops:
+    volumes:
+      - /run/dbus/system_bus_socket:/run/dbus/system_bus_socket
+    security_opt: ["no-new-privileges:true", "apparmor=unconfined"]

@@ -114,6 +114,8 @@ const (
 	UpdaterNotInstalled  UpdaterReason = "not_installed"
 	UpdaterPolkitMissing UpdaterReason = "polkit_missing"
 	UpdaterNoSystemd     UpdaterReason = "systemd_unavailable"
+	// UpdaterContainer: the image is replaced by Docker, on the machine.
+	UpdaterContainer UpdaterReason = "container"
 )
 
 // UpdateState is where an update stands.

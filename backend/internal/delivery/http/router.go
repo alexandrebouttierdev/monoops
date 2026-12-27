@@ -74,6 +74,9 @@ type Services struct {
 	// Tokens manages and authenticates the API tokens; nil (no database)
 	// refuses every bearer token.
 	Tokens *usecase.APITokenUsecase
+	// InContainer: the modules running through units of the machine are left
+	// out, and their routes say so.
+	InContainer bool
 }
 
 func NewRouter(logger *zap.Logger, services Services, sessionSecure bool, webRoot string) http.Handler {
@@ -170,7 +173,7 @@ func NewRouter(logger *zap.Logger, services Services, sessionSecure bool, webRoo
 					active.Get("/docker/inventory", dockerInventoryHandler(monitoring))
 					active.Get("/settings", settingsHandler(monitoring))
 					active.With(requirePermission(deny, domain.PermManageSettings)).Put("/settings/retention", updateRetentionHandler(monitoring))
-					active.With(requireVulnerabilities(vulnerabilities), requirePermission(deny, domain.PermManageSettings)).
+					active.With(refuseInContainer(services.InContainer), requireVulnerabilities(vulnerabilities), requirePermission(deny, domain.PermManageSettings)).
 						Put("/settings/vulnerability-scans", updateScanIntervalHandler(vulnerabilities))
 					active.Route("/users", func(users chi.Router) {
 						users.Use(requirePermission(deny, domain.PermManageUsers))
@@ -252,6 +255,7 @@ func NewRouter(logger *zap.Logger, services Services, sessionSecure bool, webRoo
 						channels.Post("/{channelID}/test", testChannelHandler(notifications))
 					})
 					active.Route("/vulnerabilities", func(vulns chi.Router) {
+						vulns.Use(refuseInContainer(services.InContainer))
 						vulns.Use(requireVulnerabilities(vulnerabilities))
 						vulns.Get("/", listFindingsHandler(vulnerabilities))
 						vulns.Get("/summary", vulnerabilitySummaryHandler(vulnerabilities))
@@ -260,6 +264,7 @@ func NewRouter(logger *zap.Logger, services Services, sessionSecure bool, webRoo
 						vulns.Get("/{findingID}", findingHandler(vulnerabilities))
 					})
 					active.Route("/backups", func(backup chi.Router) {
+						backup.Use(refuseInContainer(services.InContainer))
 						backup.Use(requireBackups(backups))
 						backup.Get("/summary", backupSummaryHandler(backups))
 						backup.Get("/config", backupConfigHandler(backups))
@@ -285,6 +290,7 @@ func NewRouter(logger *zap.Logger, services Services, sessionSecure bool, webRoo
 						apiTokens.Delete("/{tokenID}", revokeAPITokenHandler(tokens))
 					})
 					active.Route("/maintenance/tasks", func(tasks chi.Router) {
+						tasks.Use(refuseInContainer(services.InContainer))
 						tasks.Use(requireMaintenance(maintenance))
 						tasks.Get("/", listMaintenanceTasksHandler(maintenance))
 						tasks.With(requirePermission(deny, domain.PermManageSettings)).Put("/{kind}", updateMaintenanceTaskHandler(maintenance))
@@ -322,6 +328,19 @@ func NewRouter(logger *zap.Logger, services Services, sessionSecure bool, webRoo
 		router.Handle("/*", spaHandler(webRoot))
 	}
 	return router
+}
+
+// refuseInContainer answers for the modules a container installation does not
+// have (deployments/docker).
+func refuseInContainer(inContainer bool) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		if !inContainer {
+			return next
+		}
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			writeError(w, r, http.StatusServiceUnavailable, "NOT_IN_CONTAINER", "This module is not available when MonoOps runs in a container.")
+		})
+	}
 }
 
 func spaHandler(webRoot string) http.Handler {

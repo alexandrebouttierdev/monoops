@@ -23,6 +23,15 @@ const toneText: Record<string, string> = {
 export function VulnerabilitiesPanel() {
   const page = useVulnerabilitiesPanel()
 
+  if (page.summaryState.absent) {
+    return (
+      <EmptyState
+        icon={ShieldQuestion}
+        title="Analyse indisponible"
+        description={page.summaryState.absent}
+      />
+    )
+  }
   return (
     <div className="space-y-4">
       <ScanCard page={page} />

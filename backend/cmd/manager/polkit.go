@@ -3,7 +3,6 @@ package main
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"strings"
 
 	"monoops/backend/internal/domain"
@@ -58,29 +57,4 @@ polkit.addRule(function (action, subject) {
 });
 `, managerAccount, polkitRuleFile, names, encodedVerbs, account)
 	return rule.String(), nil
-}
-
-// runCommand runs a sub-command of the Manager binary and returns its exit
-// status. The only one is polkit-rule.
-func runCommand(args []string, stdout, stderr io.Writer, load func() (Config, error)) int {
-	if len(args) != 1 || args[0] != "polkit-rule" {
-		fmt.Fprintln(stderr, "usage: monoops [polkit-rule]")
-		fmt.Fprintln(stderr, "  polkit-rule  print the polkit rule of systemd_manageable_units for "+polkitRuleFile)
-		return 2
-	}
-	config, err := load()
-	if err != nil {
-		fmt.Fprintf(stderr, "configuration error: %v\n", err)
-		return 1
-	}
-	rule, err := polkitRule(config.ManageableUnits)
-	if err != nil {
-		fmt.Fprintf(stderr, "polkit rule: %v\n", err)
-		return 1
-	}
-	if _, err := io.WriteString(stdout, rule); err != nil {
-		fmt.Fprintf(stderr, "write the rule: %v\n", err)
-		return 1
-	}
-	return 0
 }

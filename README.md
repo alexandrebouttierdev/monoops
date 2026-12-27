@@ -21,7 +21,7 @@
 
 ---
 
-MonoOps supervise **une seule machine Linux de production : celle qui l'héberge**, qu'elle soit chez vous ou chez un hébergeur. Il collecte les métriques du système et de Docker, lit le journal et les services systemd, déclenche des alertes, sauvegarde la machine avec restic et recherche les vulnérabilités de ses paquets. Tout tient dans un service systemd et un fichier SQLite ; l'interface est servie sur la même origine que l'API.
+MonoOps supervise **une seule machine Linux de production : celle qui l'héberge**, qu'elle soit chez vous ou chez un hébergeur. Il collecte les métriques du système et de Docker, lit le journal et les services systemd, déclenche des alertes, sauvegarde la machine avec restic et recherche les vulnérabilités de ses paquets. Tout tient dans un programme et un fichier SQLite ; l'interface est servie sur la même origine que l'API.
 
 <table>
 <tr>
@@ -31,7 +31,7 @@ MonoOps supervise **une seule machine Linux de production : celle qui l'héberge
 
 **Léger**
 
-Un binaire statique sans CGO, une base SQLite, aucune dépendance cloud. Installation native Debian 13 et systemd, sans Docker Compose.
+Un binaire statique sans CGO, une base SQLite, aucune dépendance cloud. Installation native avec systemd, ou avec Docker Compose.
 
 </td>
 <td width="33%" valign="top">
@@ -117,6 +117,8 @@ Aucune valeur inventée : une donnée absente s'affiche comme indisponible, un m
 | **Disque** | ≈ 50 Mo d'historique pour 7 jours de rétention à l'intervalle par défaut (24 h de mesures brutes, puis des moyennes sur 5 minutes), plus ≈ 3 Mo par conteneur ; ≈ 3,5 Go de plus pour la base de Grype si le module Vulnérabilités est installé |
 | **Modules optionnels** | `polkitd`, et selon le module `restic`, `grype`, `openssh-client` (voir [Modules optionnels](#modules-optionnels)) |
 
+MonoOps s'installe de deux façons, qui surveillent la machine de la même manière : [en natif](#installer-ou-mettre-à-jour) avec systemd, ou [avec Docker](#installer-avec-docker). Choisir l'une **ou** l'autre : les deux utilisent le port 8080.
+
 ### Installer ou mettre à jour
 
 L'installateur récupère la dernière release stable, vérifie son SHA-256, installe les binaires et les unités systemd, puis démarre MonoOps. Il détecte l'architecture `amd64` ou `arm64`. Docker est facultatif : sans le groupe système `docker`, le proxy n'est pas activé et le reste de MonoOps demeure disponible.
@@ -141,6 +143,123 @@ Pour tester la version de développement (non recommandée sur un serveur de pro
 ```bash
 curl -fsSL https://raw.githubusercontent.com/alexandrebouttierdev/monoops/dev/install.sh | sudo bash
 ```
+
+### Installer avec Docker
+
+Il faut Docker Engine et Docker Compose 2.24 ou plus récent. Dans un dossier à garder, par exemple `~/monoops` :
+
+```bash
+mkdir -p ~/monoops && cd ~/monoops
+```
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/alexandrebouttierdev/monoops/main/deployments/docker/compose.yaml
+```
+
+Le fichier `.env` donne les numéros de deux groupes de la machine, qui changent d'une distribution à l'autre : celui de Docker et celui du journal.
+
+```bash
+printf 'DOCKER_GID=%s\nJOURNAL_GID=%s\n' "$(stat -L -c %g /var/run/docker.sock)" "$(getent group systemd-journal | cut -d: -f3)" > .env
+```
+
+Créer la clé du coffre de secrets (double authentification, mots de passe des canaux de notification). La garder avec les sauvegardes : elle ne se retrouve pas.
+
+```bash
+head -c 32 /dev/urandom | base64 | sudo install -o 10001 -g 10001 -m 0400 /dev/stdin monoops-secrets-key
+```
+
+```bash
+docker compose up -d
+```
+
+L'interface répond sur `http://<adresse de la machine>:8080`, avec `admin` / `admin` et un mot de passe à changer à la première connexion.
+
+| | Installation native | Avec Docker |
+|---|---|---|
+| Métriques, volumes, réseau, températures, alertes, notifications | Oui | Oui |
+| Conteneurs, images, réseaux Docker | Oui | Oui |
+| Journal système, tâches planifiées | Oui | Oui |
+| Services systemd (lecture) | Oui | Avec `compose.systemd.yaml`, ci-dessous |
+| Démarrer, arrêter, redémarrer un conteneur | Deux réglages | Deux réglages, ci-dessous |
+| Mise à jour de MonoOps | Depuis l'interface | Version annoncée dans l'interface, commande à lancer |
+| Sauvegardes, vulnérabilités, nettoyage du journal, actions sur les services | Oui | Pas encore : l'interface le dit |
+
+**Ce que l'image reçoit.** Le Manager tourne avec un compte ordinaire (10001), sans aucune capacité ; la machine est montée en lecture seule sous `/host`, il n'y lit que ce que tout compte peut lire. Seul le second conteneur, le proxy, touche au socket de Docker, et il n'a pas de réseau. Ne jamais ajouter le groupe Docker au service `monoops`. Détails dans [docs/SECURITY.md](docs/SECURITY.md).
+
+<details>
+<summary>Voir les services systemd de la machine</summary>
+
+<br>
+
+Le Manager lit alors le bus système D-Bus, qui refuse un compte inconnu de la machine : le créer une fois, dans le même dossier que ci-dessus.
+
+```bash
+sudo useradd --system --uid 10001 --user-group --no-create-home --shell /usr/sbin/nologin monoops
+```
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/alexandrebouttierdev/monoops/main/deployments/docker/compose.systemd.yaml
+```
+
+```bash
+echo 'COMPOSE_FILE=compose.yaml:compose.systemd.yaml' >> .env
+```
+
+```bash
+docker compose up -d
+```
+
+Ce fichier retire au conteneur du Manager le profil AppArmor de Docker, qui interdit D-Bus. Les autres protections restent en place.
+
+</details>
+
+<details>
+<summary>Réglages, HTTPS et actions sur les conteneurs</summary>
+
+<br>
+
+Les [variables `MONOOPS_*`](#configuration) se placent dans un fichier `monoops.env`, à côté de `compose.yaml`, puis `docker compose up -d`. Les chemins de la machine y commencent par `/host`, et le compte 10001 doit pouvoir lire les fichiers. Exemple pour HTTPS et une autre adresse d'écoute :
+
+```ini
+MONOOPS_HTTP_ADDRESS=192.0.2.10:8443
+MONOOPS_TLS_CERT_FILE=/host/etc/monoops-tls/cert.pem
+MONOOPS_TLS_KEY_FILE=/host/etc/monoops-tls/key.pem
+```
+
+Pour démarrer, arrêter et redémarrer un conteneur depuis sa page, ajouter `CONTAINER_ACTIONS=true` dans `.env` et `MONOOPS_DOCKER_ACTIONS_ENABLED=true` dans `monoops.env`. Un opérateur peut alors aussi arrêter MonoOps lui-même ; `docker compose up -d` le relance.
+
+`.env` accepte aussi `MONOOPS_VERSION=3.4.0` pour rester sur une version, et `DOCKER_SOCKET` si le socket de Docker n'est pas `/var/run/docker.sock`.
+
+</details>
+
+<details>
+<summary>Mettre à jour, sauvegarder la base, désinstaller</summary>
+
+<br>
+
+L'interface annonce une nouvelle version. Copier d'abord la base (`sudo apt install sqlite3`) :
+
+```bash
+sudo sqlite3 /var/lib/docker/volumes/monoops_data/_data/monoops.db ".backup 'monoops-$(date +%F).db'"
+```
+
+Puis, dans le dossier de `compose.yaml` :
+
+```bash
+docker compose pull && docker compose up -d
+```
+
+Arrêter et supprimer les conteneurs en gardant les données :
+
+```bash
+docker compose down
+```
+
+`docker compose down --volumes` supprime aussi la base, définitivement. Pour [récupérer un accès](#récupérer-un-accès), les commandes sont les mêmes qu'en natif, avec `docker compose stop monoops`, `sudo sqlite3` et le chemin de la base ci-dessus.
+
+</details>
+
+**Vérifié par la CI** à chaque changement, sur Docker Engine sous Ubuntu, en `amd64` et `arm64` : le conteneur et le programme natif doivent décrire la même machine. Non essayés : Docker rootless, Podman et les machines où SELinux est actif.
 
 ### Désinstaller
 
@@ -193,6 +312,9 @@ curl -fsSL https://raw.githubusercontent.com/alexandrebouttierdev/monoops/main/i
 L'installateur remplace les binaires et l'interface, met à jour les unités systemd, conserve les fichiers de configuration et la clé existants, puis redémarre le service. Les migrations SQLite s'appliquent au démarrage. Contrairement à la mise à jour depuis l'interface, cette commande ne copie pas la base et ne revient pas en arrière : [sauvegarder la base](#sauvegarder-la-base-du-manager) avant de la lancer.
 
 ## Modules optionnels
+
+> [!NOTE]
+> Cette section décrit l'installation native. Dans une [installation avec Docker](#installer-avec-docker), seules les actions sur les conteneurs sont disponibles pour l'instant.
 
 Les fonctions qui demandent un privilège sont **désactivées par défaut**, sauf la [mise à jour de MonoOps](#mettre-à-jour), limitée à la dernière release signée. Chacune s'active séparément : une règle polkit qui n'autorise qu'elle, et le plus souvent un réglage de `manager.yaml`.
 
@@ -499,6 +621,8 @@ La configuration est lue dans `manager.yaml` ([deployments/config/manager.yaml](
 | `MONOOPS_DOCKER_PROXY_SOCKET` | Socket du proxy local restreint |
 | `MONOOPS_DOCKER_ENGINE_SOCKET` | Socket Engine lu par le proxy, pas par le Manager |
 | `MONOOPS_WEB_ROOT` | Répertoire `dist` servi par le Manager |
+| `MONOOPS_HOST_ROOT` | Racine de la machine surveillée (défaut `/`). L'image Docker la fixe à `/host` ; toute autre valeur que `/` signale une installation en conteneur |
+| `MONOOPS_DOCKER_PROXY_LISTEN` | Socket créé par le proxy lui-même, pour l'image Docker. Vide (défaut) : celui que systemd lui ouvre |
 | `MONOOPS_SECRETS_KEY_FILE` | Fichier de la clé du coffre de secrets (32 octets en base64). Vide : la clé importée par systemd, `$CREDENTIALS_DIRECTORY/monoops-secrets-key`. Absente ou invalide : double authentification indisponible, le reste fonctionne |
 | `MONOOPS_WEBAUTHN_RP_ID` | Nom de domaine de l'interface pour les passkeys et clés FIDO2 (par exemple `monoops.example`) ; pas une adresse IP. Vide (défaut) : WebAuthn désactivé |
 | `MONOOPS_WEBAUTHN_ORIGINS` | Adresses exactes de l'interface, séparées par des espaces (par exemple `https://monoops.example:8080`) : HTTPS, dans le domaine de `MONOOPS_WEBAUTHN_RP_ID` (ou `http://localhost:…`). Obligatoire avec lui |
@@ -626,6 +750,8 @@ scripts/audit.sh    # npm audit, OSV-Scanner, govulncheck
 
 `verify.sh` doit passer avant chaque commit. L'audit interroge des bases en ligne : il tourne aussi dans le workflow GitHub « Audit » à chaque push, chaque pull request, chaque lundi et avant chaque release, qu'une vulnérabilité bloque. En local, installer govulncheck et OSV-Scanner (`go install golang.org/x/vuln/cmd/govulncheck@latest`, `brew install osv-scanner`) ; le script signale un outil absent sans le compter comme réussi.
 
+`scripts/container_test.sh` construit l'image Docker, la lance avec `compose.yaml` et compare ses réponses à celles du même programme lancé en natif. La CI l'exécute ; en local, il demande Docker et utilise les ports 18080 et 18081.
+
 Les tests d'intégration du journal lancent le vrai `journalctl` sur des fichiers fabriqués par `systemd-journal-remote` ; ceux des services lancent un faux systemd sur un bus D-Bus privé (`dbus-daemon`, `brew install dbus` sur macOS). Sans ces outils, ils sont ignorés.
 
 ### Organisation du dépôt
@@ -634,7 +760,7 @@ Les tests d'intégration du journal lancent le vrai `journalctl` sur des fichier
 |---|---|
 | `backend/` | Module Go : API REST Chi v5, Ent/SQLite (`modernc.org/sqlite`, sans CGO), collecte Linux et Docker, architecture hexagonale |
 | `frontend/` | React, TypeScript strict, Vite, React Router, TanStack Query, React Hook Form, Zod, Tailwind CSS, ECharts |
-| `deployments/` | Unités systemd, configuration, règles polkit, `tmpfiles.d` |
+| `deployments/` | Unités systemd, configuration, règles polkit, `tmpfiles.d`, image Docker et fichiers Compose |
 | `scripts/` | Développement, vérification, audit, construction des releases |
 | `docs/` | Spécification, architecture, contrat d'API, données, sécurité, tests, règles de code |
 | `site/` | Page de présentation statique, publiée sur [GitHub Pages](https://alexandrebouttierdev.github.io/monoops/) par `.github/workflows/pages.yml` à chaque push sur `dev` qui la modifie |
@@ -652,6 +778,8 @@ Chaque push sur `main` publie une release GitHub ([.github/workflows/release.yml
 | autres (`fix:`, `docs:`, `refactor:`…) | correctif (`2.3.1`) |
 
 La première release est `v2.3.0`. Les notes sont générées à partir des commits, groupées par type. La version est injectée à la construction : elle s'affiche dans l'interface et dans les journaux du service ; une construction locale affiche `dev`. Les scripts sont dans [scripts/release/](scripts/release/).
+
+La release publiée, le workflow construit l'image Docker à partir des mêmes archives, une fois par processeur, et la pousse sur `ghcr.io/alexandrebouttierdev/monoops` sous son numéro de version et `latest`. À la première publication, vérifier sur GitHub que le paquet est public.
 
 #### Signer les releases
 

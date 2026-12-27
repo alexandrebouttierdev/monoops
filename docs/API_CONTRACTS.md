@@ -350,10 +350,12 @@ Décision D-14 (SPEC_ADMINISTRATION.md § 10) : un compte qui a enregistré une 
   "collectors": {
     "system": { "status": "ok", "lastSuccessAt": "..." },
     "docker": { "status": "ok", "lastSuccessAt": "..." }
-  }
+  },
+  "installation": "native"
 }
 ```
 
+- `installation` : `native` ou `container` (installation avec Docker). Dans un conteneur, les routes `/vulnerabilities`, `/settings/vulnerability-scans`, `/backups` et `/maintenance/tasks` répondent `503 NOT_IN_CONTAINER`, quels que soient la méthode et le rôle, une fois la session vérifiée.
 - Les intervalles viennent du fichier de configuration ou des variables d'environnement (README, « Configuration ») et ne changent qu'au redémarrage du service.
 - `metricsRetentionDays` est la rétention effective. `metricsRetentionDefaultDays` est celle de la configuration (`metrics_retention_days`, 7 par défaut). `metricsRetentionSource` vaut `config` tant qu'aucune valeur n'a été choisie dans l'interface, puis `user`.
 
@@ -902,7 +904,7 @@ Voir SPEC_ADMINISTRATION.md § 8 quater. Aucun jeton d'API n'accède à ces rout
 
 - `checkedAt` : dernière lecture réussie depuis le démarrage du Manager ; `latest` est `null` avant elle. `checkFailure` : cause d'échec de la dernière lecture, `unreachable`, `rate_limited` ou `invalid_release` ; `latest` garde alors la dernière release connue.
 - `newer` : plus récente que `currentVersion` (toujours faux pour une construction locale). `major` : change le numéro majeur. `installable` : release signée, avec une archive pour cette machine. `notes` : texte Markdown à ne jamais interpréter comme du HTML.
-- `canInstall` faux, `unavailable` en donne la cause : `disabled` (`self_update_enabled`), `development_build`, `not_installed` (unité absente), `polkit_missing`, `systemd_unavailable`.
+- `canInstall` faux, `unavailable` en donne la cause : `disabled` (`self_update_enabled`), `development_build`, `not_installed` (unité absente), `polkit_missing`, `systemd_unavailable`, `container` (installation avec Docker : l'image se remplace depuis la machine).
 - `run` : dernière mise à jour demandée depuis l'interface, `null` s'il n'y en a pas. `state` : `running`, `succeeded`, `failed`. `stage` : `starting`, `download`, `verify`, `backup`, `install`, `restart`, `rollback`. `failure` : `interrupted`, `invalid_request`, `release_unreachable`, `version_changed`, `invalid_signature`, `invalid_checksum`, `invalid_archive`, `not_enough_space`, `backup_failed`, `install_failed`, `new_version_unhealthy`. `rollback` : `done` ou `failed` si l'installation avait commencé, sinon `null`. `message` : détail technique en anglais, 500 octets au plus. `from` est `null` tant que `monoops-updater` n'a rien écrit.
 - Le Manager redémarre pendant l'étape `restart` : l'interface doit accepter l'absence de réponse et continuer à interroger la route.
 
@@ -919,7 +921,7 @@ Voir SPEC_ADMINISTRATION.md § 8 quater. Aucun jeton d'API n'accède à ces rout
 | `409 UPDATE_NOT_INSTALLABLE` | Release non signée, sans archive pour la machine ou pas plus récente |
 | `409 ACTION_IN_PROGRESS` | Une mise à jour est en cours |
 | `409 BACKUP_IN_PROGRESS` | Une opération de sauvegarde est en cours |
-| `503 UPDATER_UNAVAILABLE` | Unité absente, `polkitd` absent, systemd injoignable, construction locale |
+| `503 UPDATER_UNAVAILABLE` | Unité absente, `polkitd` absent, systemd injoignable, construction locale, installation avec Docker |
 | `503 UPDATE_REFUSED` | polkit refuse le démarrage (règle absente) |
 | `500 UPDATE_FAILED` | Demande impossible à enregistrer ou à auditer |
 
@@ -1242,6 +1244,7 @@ Les routes sont versionnées sous `/api/v1`. Un changement incompatible (champ s
 | `SYSTEM_CHANGE_REFUSED` | 503 | polkit refuse le changement (règle absente) |
 | `SYSTEM_CHANGE_FAILED` | 500 | Changement impossible à enregistrer (audit en échec) |
 | `MAINTENANCE_UNAVAILABLE` | 503 | Tâches de maintenance indisponibles (base de données absente, Manager en arrêt) |
+| `NOT_IN_CONTAINER` | 503 | Module absent d'une installation avec Docker (vulnérabilités, sauvegardes, maintenance) |
 | `MAINTENANCE_FAILED` | 500 | Tâches de maintenance illisibles ou impossibles à enregistrer |
 | `CONTAINER_ACTIONS_DISABLED` | 409 | Actions sur les conteneurs désactivées (`docker_actions_enabled`) |
 | `CONTAINER_REMOVED` | 409 | Journal ou action d'un conteneur supprimé de Docker |

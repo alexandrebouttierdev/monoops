@@ -2,6 +2,7 @@ import { Play, Wrench } from 'lucide-react'
 import { Badge } from '../../components/ui/Badge'
 import { Button } from '../../components/ui/Button'
 import { Card, CardBody, CardFooter, CardHeader } from '../../components/ui/Card'
+import { EmptyState } from '../../components/ui/EmptyState'
 import { ErrorState } from '../../components/ui/ErrorState'
 import { LoadingState } from '../../components/ui/LoadingState'
 import { Select } from '../../components/ui/Select'
@@ -12,6 +13,11 @@ import { useMaintenanceTasks } from './useMaintenanceTasks'
 /** The maintenance catalog: fixed tasks the Manager schedules (D-1). */
 export function MaintenanceTab() {
   const model = useMaintenanceTasks()
+  if (model.state.absent) {
+    return (
+      <EmptyState icon={Wrench} title="Entretien indisponible" description={model.state.absent} />
+    )
+  }
   return (
     <div className="space-y-4">
       <p className="text-xs text-text-secondary">

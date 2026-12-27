@@ -351,3 +351,22 @@ func TestUpdateOutcomeIsAuditedAfterTheRestart(t *testing.T) {
 		})
 	}
 }
+
+// The files of a container belong to its image: the update is announced,
+// never started, whatever the other settings.
+func TestUpdateInAContainerIsOnlyAnnounced(t *testing.T) {
+	for _, enabled := range []bool{true, false} {
+		f := newUpdateFixture()
+		f.config.InContainer, f.config.InstallEnabled = true, enabled
+		u := f.usecase()
+		if status := u.Check(context.Background()); !status.Newer || status.Updater != domain.UpdaterContainer {
+			t.Errorf("status = %+v", status)
+		}
+		if err := u.Request(context.Background(), updateAdmin, "3.3.0", "", "request"); !errors.Is(err, domain.ErrUpdaterUnavailable) {
+			t.Errorf("request = %v", err)
+		}
+		if len(f.audit.entries) != 0 {
+			t.Errorf("audit = %+v", f.audit.entries)
+		}
+	}
+}

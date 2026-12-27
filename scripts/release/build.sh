@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Builds the release archives for Linux amd64 and arm64, and their checksums.
+# ARCHS builds fewer of them (scripts/container_test.sh).
 # Usage: scripts/release/build.sh <version> <output directory>
 set -euo pipefail
 
@@ -17,7 +18,7 @@ VITE_APP_VERSION="$version" npm --prefix "$root/frontend" run build
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-for arch in amd64 arm64; do
+for arch in ${ARCHS:-amd64 arm64}; do
   name="monoops_${version}_linux_${arch}"
   dir="$stage/$name"
   mkdir -p "$dir/bin" "$dir/frontend"

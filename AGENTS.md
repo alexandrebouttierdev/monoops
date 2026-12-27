@@ -30,7 +30,7 @@ Lire `README.md` et tous les fichiers de `docs/` avant toute modification struct
 - Collecte locale par `/proc`, `/sys` et bibliothèques Go ; Docker Engine API par socket Unix derrière un proxy en liste blanche, en lecture seule.
 - Frontend React, TypeScript strict, Vite, React Router, TanStack Query, Tailwind CSS, React Hook Form + Zod, Apache ECharts ; formatage Prettier.
 - Tests : `testing`, `httptest`, SQLite réel sur fichier temporaire ; Vitest + React Testing Library.
-- Déploiement natif Debian 13 / systemd, sans serveur de base de données ; empreinte mémoire minimale.
+- Déploiement natif Debian 13 / systemd **et** Docker Compose, au même rang, sans serveur de base de données ; empreinte mémoire minimale. Toute fonction qui lit la machine passe par `host_root` ; ce qu'une installation Docker n'a pas est annoncé dans l'interface, jamais en erreur.
 - Ne pas remplacer Chi par Gin, Ent par GORM, ni réintroduire un serveur de base de données sans nouvelle exigence explicite.
 
 ## Contraintes d'architecture
@@ -68,6 +68,8 @@ scripts/audit.sh
 ```
 
 Chaque contrôle est rapporté avec son résultat réel : réussi, problèmes détectés, outil indisponible ou non exécuté (`docs/CODE_RULES.md` § 2.2). Ne jamais présenter comme réussi un audit qui n'a pas tourné.
+
+Une modification de `deployments/docker/`, de `host_root` ou de la collecte se vérifie aussi avec `scripts/container_test.sh` (Docker nécessaire).
 
 ## Règles de modification
 

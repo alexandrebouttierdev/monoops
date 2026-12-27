@@ -78,7 +78,19 @@ Avis corrigés le 27 décembre 2026, par des versions publiées depuis au moins 
 - GO-2026-7037, GO-2026-7039, GO-2026-7049, GO-2026-7051 et GO-2026-7052 (bibliothèque standard de Go 1.26.11 : `net/http`, `net/http/httputil`, `mime/multipart` ; consommation excessive de mémoire ou de processeur, connexion HTTP/2 réutilisée à tort derrière un proxy HTTPS), corrigés en passant à Go 1.26.12. `govulncheck` en signalait au moins un comme atteignable dans le workflow « Audit ». `golang.org/x/net`, visé par les deux derniers, n'est pas compilé dans MonoOps.
 - GHSA-ghv9-86vm-4v8m (critique), GHSA-m6qr-m48x-3xhh et GHSA-w3gc-668g-rf8f (élevées) de `cross-spawn` 7.0.6, sous Windows seulement, corrigés en passant à 7.1.2 ; GHSA-3924-r96c-gp9w (faible) de `minimatch` 11.0.9, corrigé en passant à 11.0.13. Les deux paquets ne servent qu'à ESLint et ne sont pas livrés.
 
-Dernier audit, 27 décembre 2026 : `npm audit`, `npm audit --omit=dev` et OSV-Scanner réussis, aucun avis en attente ; `govulncheck` non exécuté sur le poste de développement (outil absent), à confirmer par le workflow « Audit ». Celui-ci relance les quatre contrôles à chaque push, chaque pull request et chaque lundi, et la release les exige.
+Dernier audit, 27 décembre 2026 (workflow « Audit ») : `npm audit`, `npm audit --omit=dev`, OSV-Scanner et `govulncheck` réussis, aucun avis en attente. Le workflow relance ces quatre contrôles à chaque push, chaque pull request et chaque lundi, et la release les exige.
+
+## Installation avec Docker
+
+`deployments/docker/compose.yaml` garde la frontière de l'installation native : le Manager n'est jamais root et ne touche pas au socket Docker.
+
+- **Manager** : compte 10001 (inconnu de la machine, sauf si l'administrateur le crée), aucune capacité, `no-new-privileges`, système de fichiers de l'image en lecture seule, mémoire et nombre de processus bornés. Il n'écrit que dans son volume de données et `/tmp`.
+- **Machine montée sous `/host`, en lecture seule** : les droits des fichiers s'appliquent au compte 10001 comme à tout compte ordinaire. Le montage en lecture seule n'empêche pas d'ouvrir un socket Unix qui s'y trouve : c'est le mode du socket Docker (`root:docker`, `0660`) qui l'interdit au Manager. **Ne jamais lui donner le groupe `docker`**, ni lancer ce service en root.
+- **Réseau de la machine** (`network_mode: host`) : nécessaire pour voir ses interfaces. Le port 8080 est donc ouvert comme en natif, et la publication de ports de Docker ne le filtre pas : pare-feu, HTTPS et réseaux autorisés s'appliquent de la même façon.
+- **Proxy** : seul conteneur à recevoir le socket Docker et son groupe, compte 10002, sans réseau (`network_mode: none`) ni capacité. Son socket, en `0660`, est dans un volume que seul le groupe partagé (10001) traverse. Le montage `:ro` du socket Docker ne limite pas les appels : c'est la liste blanche du proxy qui le fait.
+- **Clé du coffre** : fichier `0400` détenu par 10001, monté comme secret Compose, jamais en variable d'environnement. Contrairement à `systemd-creds`, elle n'est pas chiffrée au repos : protéger le dossier et ses copies.
+- **`compose.systemd.yaml`** (facultatif) : ouvre le bus système D-Bus et retire le profil AppArmor de ce conteneur, qui l'interdit. Le compte n'y a que les droits d'un compte ordinaire ; les règles polkit fournies visent l'installation native et ne sont pas installées.
+- **Image** : construite par le workflow de release depuis les archives dont les sommes viennent d'être signées, sur une base Debian figée par son empreinte. L'image elle-même n'est pas signée avec la clé des releases : `docker compose pull` fait confiance à GitHub et à HTTPS. Les paquets Debian ajoutés à l'image ne sont corrigés qu'à la release suivante.
 
 ## Système et déploiement
 

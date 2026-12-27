@@ -3,6 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError } from '../../lib/api/client'
 import {
   getVulnerabilitySummary,
   listFindings,
@@ -343,5 +344,16 @@ describe('VulnerabilitiesSummary', () => {
     expect(
       await screen.findByText('Aucune vulnérabilité connue dans les paquets.'),
     ).toBeInTheDocument()
+  })
+
+  it('says that a container has no scan, never "no vulnerability"', async () => {
+    vi.mocked(getVulnerabilitySummary).mockRejectedValue(
+      new ApiError(503, 'Pas avec Docker.', 'NOT_IN_CONTAINER'),
+    )
+    renderWith(<VulnerabilitiesSummary />)
+    expect(await screen.findByText('Pas avec Docker.')).toBeInTheDocument()
+    expect(screen.queryByText(/Aucune/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).not.toBeInTheDocument()
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 })

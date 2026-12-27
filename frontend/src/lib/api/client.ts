@@ -157,12 +157,18 @@ export const errorMessages: Record<string, string> = {
   WEBAUTHN_KEY_EXISTS: 'Cette clé de sécurité est déjà enregistrée.',
   TOO_MANY_WEBAUTHN_KEYS: 'Nombre maximal de clés de sécurité atteint (10 par compte).',
   INVALID_WEBAUTHN_RESPONSE: 'La réponse de la clé de sécurité a été refusée.',
+  NOT_IN_CONTAINER: "Ce module n'est pas encore disponible quand MonoOps est installé avec Docker.",
   INTERNAL_ERROR: 'Erreur interne du Manager.',
 }
 
 /** True when the error means the session is missing, expired or revoked. */
 export function isUnauthenticated(error: unknown): boolean {
   return error instanceof ApiError && error.status === 401 && error.code === 'SESSION_NOT_FOUND'
+}
+
+/** True for a module this installation does not have: nothing failed. */
+export function isModuleAbsent(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'NOT_IN_CONTAINER'
 }
 
 /**

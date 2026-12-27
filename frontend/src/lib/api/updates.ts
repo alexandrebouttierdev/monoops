@@ -3,7 +3,12 @@ import { requestJSON } from './client'
 export type UpdateCheckFailure = 'unreachable' | 'rate_limited' | 'invalid_release'
 
 export type UpdaterReason =
-  'disabled' | 'development_build' | 'not_installed' | 'polkit_missing' | 'systemd_unavailable'
+  | 'disabled'
+  | 'development_build'
+  | 'not_installed'
+  | 'polkit_missing'
+  | 'systemd_unavailable'
+  | 'container'
 
 export type UpdateStage =
   'starting' | 'download' | 'verify' | 'backup' | 'install' | 'restart' | 'rollback'

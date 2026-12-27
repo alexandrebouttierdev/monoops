@@ -5,12 +5,16 @@ import (
 	"fmt"
 	"math"
 	"net"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"monoops/backend/internal/domain"
 
+	"github.com/shirou/gopsutil/v4/common"
 	"github.com/shirou/gopsutil/v4/cpu"
 	"github.com/shirou/gopsutil/v4/disk"
 	"github.com/shirou/gopsutil/v4/host"
@@ -29,6 +33,8 @@ type Snapshot struct {
 // from the counter deltas between two successive Collect calls, so the first
 // cycle after start produces no rate or CPU percentage.
 type Collector struct {
+	// root is where the root of the machine is mounted.
+	root         string
 	now          func() time.Time
 	mu           sync.Mutex
 	previousAt   time.Time
@@ -37,17 +43,70 @@ type Collector struct {
 	previousCPU  map[string]cpu.TimesStat
 	// temperatures reads the sensors; they are read every
 	// domain.TemperatureInterval only, at lastTemperatureAt last.
-	temperatures      func() ([]sensors.TemperatureStat, error)
+	temperatures      func(ctx context.Context) ([]sensors.TemperatureStat, error)
 	lastTemperatureAt time.Time
 }
 
-func New() *Collector {
+// New reads the machine this process runs on.
+func New() *Collector { return NewAt("/") }
+
+// NewAt reads the machine whose root is mounted at root: "/" natively, a
+// read-only mount of the root of the machine in a container.
+func NewAt(root string) *Collector {
 	return &Collector{
-		now: time.Now, previousNet: make(map[string]netstat.IOCountersStat),
+		root: root,
+		now:  time.Now, previousNet: make(map[string]netstat.IOCountersStat),
 		previousDisk: make(map[string]disk.IOCountersStat),
 		previousCPU:  make(map[string]cpu.TimesStat),
-		temperatures: sensors.SensorsTemperatures,
+		temperatures: sensors.TemperaturesWithContext,
 	}
+}
+
+// machine points gopsutil at the files of the machine. Natively the context
+// is left as is.
+func (c *Collector) machine(ctx context.Context) context.Context {
+	if c.root == "/" {
+		return ctx
+	}
+	at := func(name string) string { return filepath.Join(c.root, name) }
+	return context.WithValue(ctx, common.EnvKey, common.EnvMap{
+		common.HostRootEnvKey: c.root,
+		common.HostProcEnvKey: at("proc"), common.HostSysEnvKey: at("sys"), common.HostEtcEnvKey: at("etc"),
+		common.HostVarEnvKey: at("var"), common.HostRunEnvKey: at("run"), common.HostDevEnvKey: at("dev"),
+	})
+}
+
+// mountPath returns where this process sees a mount point of the machine. In
+// a container, a volume that was not propagated leaves an empty directory of
+// its parent: measuring it would give the parent's size under the wrong name,
+// so it is reported as not visible.
+func (c *Collector) mountPath(mountpoint string) (string, bool) {
+	if c.root == "/" {
+		return mountpoint, true
+	}
+	path := filepath.Join(c.root, mountpoint)
+	if path == c.root {
+		return path, true
+	}
+	mounted, ok := deviceOf(path)
+	if !ok {
+		return "", false
+	}
+	parent, ok := deviceOf(filepath.Dir(path))
+	return path, ok && mounted != parent
+}
+
+// deviceOf returns the number of the file system holding path.
+func deviceOf(path string) (uint64, bool) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return 0, false
+	}
+	stat, ok := info.Sys().(*syscall.Stat_t)
+	if !ok {
+		return 0, false
+	}
+	return uint64(stat.Dev), true
 }
 
 // temperatureTolerance lets a cycle that comes a little early still read
@@ -101,6 +160,7 @@ func (c *Collector) Collect(ctx context.Context) (domain.HostInfo, []domain.Metr
 	if err := ctx.Err(); err != nil {
 		return domain.HostInfo{}, nil, err
 	}
+	ctx = c.machine(ctx)
 	now := c.now().UTC()
 	snapshot := Snapshot{Samples: make([]domain.MetricSample, 0, 64)}
 	appendSample := func(name string, value float64, unit string, labels map[string]string) {
@@ -157,7 +217,11 @@ func (c *Collector) Collect(ctx context.Context) (domain.HostInfo, []domain.Metr
 	}
 	if partitions, err := disk.PartitionsWithContext(ctx, false); err == nil {
 		for _, partition := range partitions {
-			usage, err := disk.UsageWithContext(ctx, partition.Mountpoint)
+			path, visible := c.mountPath(partition.Mountpoint)
+			if !visible {
+				continue
+			}
+			usage, err := disk.UsageWithContext(ctx, path)
 			if err != nil || usage.Total == 0 {
 				continue
 			}
@@ -213,7 +277,7 @@ func (c *Collector) Collect(ctx context.Context) (domain.HostInfo, []domain.Metr
 		}
 	}
 	if c.dueTemperatures(now) {
-		if readings, err := c.temperatures(); err == nil {
+		if readings, err := c.temperatures(ctx); err == nil {
 			for i, label := range sensorLabels(readings) {
 				appendSample(domain.TemperatureMetric, readings[i].Temperature, "celsius", map[string]string{"sensor": label})
 			}

@@ -20,7 +20,9 @@ export function ScanIntervalForm() {
         }
       />
       <CardBody>
-        {form.state.isError ? (
+        {form.state.absent ? (
+          <p className="text-[13px] text-text-secondary">{form.state.absent}</p>
+        ) : form.state.isError ? (
           <ErrorState message={form.state.error.message} onRetry={form.state.refetch} />
         ) : (
           <form className="space-y-3" onSubmit={form.onSubmit} noValidate>

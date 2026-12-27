@@ -24,7 +24,8 @@ export function VulnerabilitiesSummary() {
         )}
       </div>
       {summary.state.isLoading && <InlineLoader />}
-      {summary.state.isError && (
+      {summary.state.absent && <p className="text-text-secondary">{summary.state.absent}</p>}
+      {summary.state.isError && !summary.state.absent && (
         <ErrorState message={summary.state.error.message} onRetry={summary.state.refetch} />
       )}
       {summary.empty === 'never' && <p className="text-text-secondary">Aucune analyse encore.</p>}
@@ -64,11 +65,13 @@ export function VulnerabilitiesSummary() {
           ))}
         </ul>
       )}
-      <PanelLink to={summary.link} className="self-start">
-        {summary.total > 0
-          ? `Voir les ${formatCount(summary.total)} vulnérabilités`
-          : 'Voir l’analyse'}
-      </PanelLink>
+      {!summary.state.absent && (
+        <PanelLink to={summary.link} className="self-start">
+          {summary.total > 0
+            ? `Voir les ${formatCount(summary.total)} vulnérabilités`
+            : 'Voir l’analyse'}
+        </PanelLink>
+      )}
     </section>
   )
 }

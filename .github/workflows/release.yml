@@ -3,8 +3,9 @@ name: Release
 # Every push to main publishes a release: the version follows the
 # Conventional Commits since the last v* tag (scripts/release/next-version.sh).
 #
-# Two jobs: "build" verifies and builds without any secret, "publish" signs
-# and publishes. The signing key is a secret of the "release" environment,
+# "build" verifies and builds without any secret, "publish" signs and
+# publishes, "image" and "image-tags" then publish the container image made
+# from the same archives. The signing key is a secret of the "release" environment,
 # whose reviewers approve each publication: monoops-updater installs only what
 # this key signed (docs/SPEC_ADMINISTRATION.md § 8 quater).
 on:
@@ -54,6 +55,11 @@ jobs:
 
       - name: Verify
         run: scripts/verify.sh
+
+      # The account of deployments/docker/compose.systemd.yaml.
+      - run: sudo useradd --system --uid 10001 --user-group --no-create-home --shell /usr/sbin/nologin monoops
+      - name: Check the container installation
+        run: scripts/container_test.sh
 
       # No release with a known vulnerability in the dependencies or the Go
       # standard library (docs/CODE_RULES.md § 6).
@@ -128,3 +134,60 @@ jobs:
             --target "$GITHUB_SHA" \
             --title "MonoOps v$VERSION" \
             --notes-file notes.md
+
+  # One image per processor, each built on its own runner: nothing is
+  # emulated. After "publish", so that a reviewer has approved the version.
+  image:
+    needs: [build, publish]
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            arch: amd64
+          - os: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write # push to ghcr.io
+    env:
+      ARCH: ${{ matrix.arch }}
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: release
+      - name: Check the archives
+        working-directory: dist
+        run: sha256sum --check --strict SHA256SUMS
+      - name: Sign in to ghcr.io
+        env:
+          TOKEN: ${{ github.token }}
+        run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+      - name: Build and push the image
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:$VERSION-$ARCH"
+          docker build -f deployments/docker/Dockerfile --build-arg VERSION="$VERSION" -t "$image" dist
+          docker push "$image"
+
+  # "latest" moves once both processors are there.
+  image-tags:
+    needs: [build, image]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      packages: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - name: Sign in to ghcr.io
+        env:
+          TOKEN: ${{ github.token }}
+        run: docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin <<< "$TOKEN"
+      - name: Publish the tags
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          docker buildx imagetools create -t "$image:$VERSION" -t "$image:latest" \
+            "$image:$VERSION-amd64" "$image:$VERSION-arm64"

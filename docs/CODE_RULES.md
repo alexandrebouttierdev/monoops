@@ -36,6 +36,7 @@ Corriger le formatage : `gofmt -w backend` et `npm --prefix frontend run format`
 | Composant, page ou hook React | Règles du § 4 (en particulier § 4.7), thèmes clair et sombre et affichage mobile pour une page nouvelle ou modifiée |
 | `frontend/package.json` ou `frontend/package-lock.json` | `npm audit` et `npm audit --omit=dev` (§ 6.2), OSV-Scanner (§ 6.3) |
 | `backend/go.mod`, `backend/go.sum`, ou code Go qui appelle une dépendance pour la première fois | `govulncheck ./...` (§ 6.4), OSV-Scanner (§ 6.3) |
+| `deployments/docker/`, `host_root`, collecte, journal ou crontabs | `scripts/container_test.sh` : le conteneur et le programme natif décrivent la même machine |
 | Toute contribution avant une release, et au moins une fois par phase | `scripts/audit.sh` complet (§ 6.5) |
 
 ### 2.2 Rapporter un contrôle

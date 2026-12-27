@@ -47,6 +47,8 @@ go test ./internal/adapters/sqlite -count=1 -v
 
 Scripts de release : `scripts/release/release_test.sh` (lancé par `scripts/verify.sh`) vérifie dans un dépôt Git jetable le calcul de version (sans tag, correctif, `feat`, changement cassant, commit hors convention, HEAD déjà publié) et le groupement des notes. Il vérifie aussi la création d'une clé de signature et la signature de `SHA256SUMS` avec une clé jetable. `scripts/installer_test.sh` (lancé par la CI, pas par `verify.sh`) contrôle la syntaxe et les protections de `install.sh` et `uninstall.sh` (somme vérifiée, clé chiffrée, ordre des étapes, options refusées) ; il n'installe rien : l'installation se vérifie sur une machine jetable. La construction des archives (`scripts/release/build.sh`) se vérifie en l'exécutant : binaires statiques `amd64` et `arm64`, version présente dans les journaux et l'interface.
 
+Installation avec Docker : `scripts/container_test.sh` (lancé par la CI en `amd64` et `arm64`, et avant une release) construit l'image depuis une archive, la lance avec le `compose.yaml` livré et lance le même programme en natif. Les deux doivent donner les mêmes nom, système, noyau, démarrage, mesures, tailles, crontabs, fuseau, démarrages du journal, unités systemd et conteneurs. Il vérifie aussi le compte, les capacités, les écritures refusées, l'accès refusé au socket Docker, et que la session et les données survivent au remplacement du conteneur. Un contrôle sauté est affiché « NOT CHECKED ». En Go : racine de la machine, volumes masqués, fuseau, groupes du journal, socket du proxy, contrôle de santé en HTTP et HTTPS, routes `NOT_IN_CONTAINER` ; en React : modules absents et commande de mise à jour.
+
 Commandes :
 ```bash
 npm run format:check

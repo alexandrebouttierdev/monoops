@@ -57,6 +57,18 @@ func main() {
 	}
 	defer logger.Sync() //nolint:errcheck
 	logger.Info("Starting MonoOps", zap.String("version", version))
+	if config.InContainer() {
+		logger.Info("Running in a container", zap.String("host_root", config.HostRoot))
+		// Schedules and planned tasks follow the clock of the machine.
+		if os.Getenv("TZ") == "" {
+			location, err := hostLocation(config.HostRoot)
+			if err != nil {
+				logger.Error("The time zone of the machine is unknown: times are in "+time.Local.String(), zap.Error(err))
+			} else {
+				time.Local = location
+			}
+		}
+	}
 
 	database, databaseErr := sqlite.Open(context.Background(), config.DatabasePath)
 	if databaseErr != nil {
@@ -135,7 +147,7 @@ func main() {
 		dockerClient := dockerengine.NewClient(config.DockerProxySocket)
 		dockerClientCloser = dockerClient
 		monitoringUsecase = usecase.NewMonitoringUsecase(
-			systemcollector.New(),
+			systemcollector.NewAt(config.HostRoot),
 			dockerClient,
 			monitoringRepository,
 			usecase.MonitoringConfig{
@@ -143,6 +155,7 @@ func main() {
 				DockerStatsInterval: time.Duration(config.DockerStatsIntervalSeconds) * time.Second,
 				DockerScanInterval:  time.Duration(config.DockerDiscoveryIntervalSeconds) * time.Second,
 				Retention:           time.Duration(config.MetricsRetentionDays) * 24 * time.Hour,
+				InContainer:         config.InContainer(),
 			},
 			logger,
 		).WithSettings(sqlite.NewSettingsRepository(database))
@@ -164,7 +177,7 @@ func main() {
 			logger.Info("Container start, stop and restart are enabled; they also require MONOOPS_DOCKER_PROXY_CONTAINER_ACTIONS in the proxy")
 		}
 	}
-	journalUsecase := loadJournal(logger)
+	journalUsecase := loadJournal(logger, config.HostRoot)
 	serviceUsecase := usecase.NewServiceUsecase(systemd.New(systemd.SystemBus), failedUnits, journalUsecase, logger)
 	servicesDone := make(chan struct{})
 	go func() {
@@ -201,12 +214,13 @@ func main() {
 	}
 	// Package vulnerabilities: the Manager writes the inventory, starts the
 	// monoops-vulnscan.service unit and reads its result; without Grype or
-	// the unit, scans fail with vulnscan_not_installed.
+	// the unit, scans fail with vulnscan_not_installed. A container has no
+	// such unit: the module is left out rather than failing every day.
 	var vulnerabilityUsecase *usecase.VulnerabilityUsecase
 	var vulnerabilitiesDone chan struct{}
-	if database != nil {
+	if database != nil && !config.InContainer() {
 		vulnerabilityUsecase = usecase.NewVulnerabilityUsecase(
-			sqlite.NewVulnerabilityRepository(database.Client()), packages.New("/"),
+			sqlite.NewVulnerabilityRepository(database.Client()), packages.New(config.HostRoot),
 			vulnscan.NewScanner(vulnscan.Config{
 				Unit: vulnscan.DefaultUnit, InventoryPath: config.VulnscanInventoryPath, ResultPath: config.VulnscanResultPath,
 				Timeout: vulnscan.DefaultTimeout, Version: version,
@@ -238,16 +252,19 @@ func main() {
 	// Backups (phase 6): restic runs in monoops-backup@.service only; the
 	// Manager writes the job, starts the unit and reads the result. Without
 	// the secrets key the repository password cannot be kept: backups are
-	// then unavailable.
+	// then unavailable. They are left out of a container, like the scans.
 	var backupUsecase *usecase.BackupUsecase
 	var backupsDone chan struct{}
-	if database != nil {
+	// backupActivity stays a nil interface without backups.
+	var backupActivity ports.ActivityProbe
+	if database != nil && !config.InContainer() {
 		backupUsecase = usecase.NewBackupUsecase(sqlite.NewBackupRepository(database.Client()),
 			backupunit.NewExecutor(backupunit.Config{
 				JobsDir: config.BackupJobsDir, RunsDir: config.BackupRunsDir,
 				InitTimeout: backupunit.DefaultInitTimeout, BackupTimeout: backupunit.DefaultBackupTimeout,
 			}, systemd.NewController(systemd.SystemBus)),
 			secretBox, sshkey.Keys{}, logger)
+		backupActivity = backupUsecase
 		backupsDone = make(chan struct{})
 		go func() {
 			defer close(backupsDone)
@@ -266,10 +283,11 @@ func main() {
 			updateunit.NewRunner(updateunit.Config{RequestPath: config.UpdateRequestPath, StatusPath: config.UpdateStatusPath},
 				systemd.NewController(systemd.SystemBus),
 				func(ctx context.Context) (bool, error) { return systemd.HasPolkit(ctx, systemd.SystemBus) }),
-			auditRepository, auditRepository, backupUsecase,
+			auditRepository, auditRepository, backupActivity,
 			usecase.UpdateConfig{
 				Version: version, Arch: runtime.GOARCH,
 				CheckEnabled: config.UpdateCheckEnabled, InstallEnabled: config.SelfUpdateEnabled,
+				InContainer: config.InContainer(),
 			}, logger)
 		updatesDone = make(chan struct{})
 		go func() {
@@ -289,10 +307,11 @@ func main() {
 		}
 	}
 	// Maintenance catalog (D-1): fixed tasks scheduled by the Manager, run
-	// through units shipped with the project and the polkit rule.
+	// through units shipped with the project and the polkit rule, absent
+	// from a container.
 	var maintenanceUsecase *usecase.MaintenanceUsecase
 	var maintenanceDone chan struct{}
-	if database != nil {
+	if database != nil && !config.InContainer() {
 		maintenanceUsecase = usecase.NewMaintenanceUsecase(sqlite.NewMaintenanceRepository(database.Client()),
 			systemd.NewController(systemd.SystemBus), sqlite.NewAuditRepository(database.Client()), logger)
 		maintenanceDone = make(chan struct{})
@@ -303,7 +322,7 @@ func main() {
 	}
 	// Scheduled tasks (phase 7): system crontabs read-only, the timers of
 	// the units inventory and the CRON lines of the journal.
-	cronUsecase := usecase.NewCronUsecase(crontab.New("/"), serviceUsecase, journalUsecase, logger)
+	cronUsecase := usecase.NewCronUsecase(crontab.New(config.HostRoot), serviceUsecase, journalUsecase, logger)
 	router := httpdelivery.NewRouter(logger, httpdelivery.Services{
 		Health: healthUsecase, Auth: authUsecase, Monitoring: monitoringUsecase,
 		Accounts: accountUsecase, Power: powerUsecase, Security: securityUsecase, Audit: auditUsecase,
@@ -312,6 +331,7 @@ func main() {
 		Notifications: notificationUsecase, Vulnerabilities: vulnerabilityUsecase, Backups: backupUsecase,
 		Cron: cronUsecase, Tokens: apiTokenUsecase, Containers: containerUsecase,
 		SystemPreferences: systemPreferencesUsecase, Maintenance: maintenanceUsecase, Updates: updateUsecase,
+		InContainer: config.InContainer(),
 	}, config.SessionSecure, config.WebRoot)
 
 	server := &http.Server{
@@ -478,13 +498,13 @@ func loadSecretBox(logger *zap.Logger, path string) ports.SecretBox {
 
 // loadJournal finds journalctl; without it the journal routes answer
 // JOURNAL_UNAVAILABLE and the rest of the Manager works.
-func loadJournal(logger *zap.Logger) *usecase.JournalUsecase {
+func loadJournal(logger *zap.Logger, hostRoot string) *usecase.JournalUsecase {
 	path, err := journalctl.Find()
 	if err != nil {
 		logger.Warn("journalctl not found: the system journal is unavailable", zap.Error(err))
 		return usecase.NewJournalUsecase(nil)
 	}
-	reader := journalctl.New(path)
+	reader := journalctl.NewAt(path, hostRoot)
 	if !reader.FullAccess() {
 		logger.Warn("The Manager is not in the systemd-journal group: the journal shows its own entries only")
 	}

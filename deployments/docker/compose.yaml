@@ -1,0 +1,78 @@
+# MonoOps avec Docker Compose (README.md, « Installation avec Docker »).
+#
+# À préparer dans ce dossier : le fichier .env (numéros des groupes de la
+# machine) et la clé monoops-secrets-key. Réglages facultatifs : monoops.env.
+name: monoops
+
+services:
+  # Seul service relié à Docker. Il ne laisse passer que les lectures de sa
+  # liste blanche, sans réseau, et le Manager ne voit que son socket.
+  docker-proxy:
+    image: ghcr.io/alexandrebouttierdev/monoops:${MONOOPS_VERSION:-latest}
+    entrypoint: ["/usr/local/bin/monoops-docker-proxy"]
+    user: "10002:10001"
+    group_add:
+      - "${DOCKER_GID:?indiquez DOCKER_GID dans .env (stat -c %g /var/run/docker.sock)}"
+    network_mode: none
+    environment:
+      MONOOPS_DOCKER_PROXY_LISTEN: /run/monoops-docker-proxy/docker.sock
+      MONOOPS_DOCKER_ENGINE_SOCKET: /var/run/docker.sock
+      # true autorise aussi le démarrage, l'arrêt et le redémarrage d'un
+      # conteneur ; MONOOPS_DOCKER_ACTIONS_ENABLED=true est alors nécessaire
+      # dans monoops.env.
+      MONOOPS_DOCKER_PROXY_CONTAINER_ACTIONS: ${CONTAINER_ACTIONS:-false}
+    volumes:
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock:ro
+      - proxy:/run/monoops-docker-proxy
+    healthcheck:
+      disable: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    pids_limit: 64
+    restart: unless-stopped
+
+  monoops:
+    image: ghcr.io/alexandrebouttierdev/monoops:${MONOOPS_VERSION:-latest}
+    depends_on: [docker-proxy]
+    # Lecture des journaux de la machine : numéro de son groupe systemd-journal.
+    group_add:
+      - "${JOURNAL_GID:-10001}"
+    # Interfaces réseau et nom de la machine, et non ceux d'un conteneur.
+    # L'interface répond donc sur le port 8080 de la machine, comme en natif.
+    network_mode: host
+    uts: host
+    env_file:
+      - path: monoops.env
+        required: false
+    volumes:
+      # La machine, en lecture seule. Le Manager n'est pas root : il n'y lit
+      # que ce que tout compte ordinaire peut lire.
+      - type: bind
+        source: /
+        target: /host
+        read_only: true
+        bind:
+          propagation: rslave
+      - data:/var/lib/monoops
+      - proxy:/run/monoops-docker-proxy:ro
+    secrets:
+      - monoops-secrets-key
+    tmpfs:
+      - /tmp:mode=1777,size=64m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    pids_limit: 256
+    stop_grace_period: 40s
+    restart: unless-stopped
+
+volumes:
+  data:
+  proxy:
+
+secrets:
+  monoops-secrets-key:
+    file: ./monoops-secrets-key

@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"fmt"
-	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -29,9 +28,9 @@ func main() {
 	defer logger.Sync() //nolint:errcheck
 	logger.Info("Starting Docker proxy", zap.String("version", version))
 
-	listener, err := systemdListener()
+	listener, err := listen(os.Getenv("MONOOPS_DOCKER_PROXY_LISTEN"))
 	if err != nil {
-		logger.Fatal("could not initialize socket-activated listener", zap.Error(err))
+		logger.Fatal("could not listen", zap.Error(err))
 	}
 	defer listener.Close()
 
@@ -78,34 +77,4 @@ func envOr(name, fallback string) string {
 		return value
 	}
 	return fallback
-}
-
-func systemdListener() (net.Listener, error) {
-	listenPID := os.Getenv("LISTEN_PID")
-	listenFds := os.Getenv("LISTEN_FDS")
-	if listenPID == "" || listenFds == "" {
-		return nil, fmt.Errorf("expected a systemd socket-activated listener")
-	}
-	pid, err := strconv.Atoi(listenPID)
-	if err != nil || pid != os.Getpid() {
-		return nil, fmt.Errorf("invalid systemd LISTEN_PID")
-	}
-	fds, err := strconv.Atoi(listenFds)
-	if err != nil || fds != 1 {
-		return nil, fmt.Errorf("expected exactly one systemd listener")
-	}
-	file := os.NewFile(3, "docker-proxy-listener")
-	if file == nil {
-		return nil, fmt.Errorf("systemd listener file descriptor is unavailable")
-	}
-	listener, err := net.FileListener(file)
-	closeErr := file.Close()
-	if err != nil {
-		return nil, err
-	}
-	if closeErr != nil {
-		_ = listener.Close()
-		return nil, closeErr
-	}
-	return listener, nil
 }

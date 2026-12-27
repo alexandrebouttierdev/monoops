@@ -32,6 +32,8 @@ type settingsDTO struct {
 	MetricsRetentionDefaultDays    int                               `json:"metricsRetentionDefaultDays"`
 	MetricsRetentionSource         string                            `json:"metricsRetentionSource"`
 	Collectors                     map[string]domain.CollectorStatus `json:"collectors"`
+	// Installation is "native" or "container".
+	Installation string `json:"installation"`
 }
 
 type hostDTO struct {
@@ -166,6 +168,10 @@ func hostHandler(monitoring *usecase.MonitoringUsecase) http.HandlerFunc {
 }
 
 func settingsResponse(settings usecase.EffectiveSettings) settingsDTO {
+	installation := "native"
+	if settings.InContainer {
+		installation = "container"
+	}
 	return settingsDTO{
 		SystemCollectIntervalSeconds:   settings.SystemCollectIntervalSeconds,
 		DockerCollectIntervalSeconds:   settings.DockerCollectIntervalSeconds,
@@ -174,6 +180,7 @@ func settingsResponse(settings usecase.EffectiveSettings) settingsDTO {
 		MetricsRetentionDefaultDays:    settings.DefaultRetentionDays,
 		MetricsRetentionSource:         settings.RetentionSource,
 		Collectors:                     map[string]domain.CollectorStatus{"system": settings.System, "docker": settings.Docker},
+		Installation:                   installation,
 	}
 }
 

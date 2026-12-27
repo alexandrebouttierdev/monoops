@@ -9,6 +9,7 @@ func TestConfigValidateCollectionBounds(t *testing.T) {
 		DockerDiscoveryIntervalSeconds: 30, MetricsRetentionDays: 30, VulnerabilityScanIntervalHours: 24,
 		VulnscanInventoryPath: "/var/lib/monoops-vulnscan/inventory/inventory.json", VulnscanResultPath: "/var/lib/monoops-vulnscan/result/result.json",
 		BackupJobsDir: "/var/lib/monoops-backup/jobs", BackupRunsDir: "/var/lib/monoops-backup/runs", UpdateRequestPath: "/var/lib/monoops-update/request/request.json", UpdateStatusPath: "/var/lib/monoops-update/status/status.json",
+		HostRoot: "/",
 	}
 	if err := config.Validate(); err != nil {
 		t.Fatalf("valid configuration rejected: %v", err)
@@ -29,6 +30,8 @@ func TestConfigValidateCollectionBounds(t *testing.T) {
 		{"scan interval too long", func(c *Config) { c.VulnerabilityScanIntervalHours = 169 }},
 		{"relative inventory path", func(c *Config) { c.VulnscanInventoryPath = "inventory.json" }},
 		{"relative backup jobs directory", func(c *Config) { c.BackupJobsDir = "jobs" }},
+		{"relative host root", func(c *Config) { c.HostRoot = "host" }},
+		{"empty host root", func(c *Config) { c.HostRoot = "" }},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -120,6 +123,7 @@ func TestConfigValidateWebAuthn(t *testing.T) {
 		DockerDiscoveryIntervalSeconds: 30, MetricsRetentionDays: 30, VulnerabilityScanIntervalHours: 24,
 		VulnscanInventoryPath: "/var/lib/monoops-vulnscan/inventory/inventory.json", VulnscanResultPath: "/var/lib/monoops-vulnscan/result/result.json",
 		BackupJobsDir: "/var/lib/monoops-backup/jobs", BackupRunsDir: "/var/lib/monoops-backup/runs", UpdateRequestPath: "/var/lib/monoops-update/request/request.json", UpdateStatusPath: "/var/lib/monoops-update/status/status.json",
+		HostRoot:       "/",
 		WebAuthnRPName: "MonoOps",
 	}
 	tests := []struct {
@@ -169,5 +173,28 @@ func TestUpdatesAreEnabledByDefault(t *testing.T) {
 	config.UpdateRequestPath = "request.json"
 	if config.Validate() == nil {
 		t.Error("a relative path must be refused")
+	}
+}
+
+func TestHostRootTellsAContainerApart(t *testing.T) {
+	t.Chdir(t.TempDir()) // no manager.yaml from the repository
+	for value, want := range map[string]struct {
+		root        string
+		inContainer bool
+	}{
+		"":       {"/", false},
+		"/":      {"/", false},
+		"//":     {"/", false},
+		"/host":  {"/host", true},
+		"/host/": {"/host", true},
+	} {
+		t.Setenv("MONOOPS_HOST_ROOT", value)
+		config, err := LoadConfig()
+		if err != nil {
+			t.Fatalf("%q: %v", value, err)
+		}
+		if config.HostRoot != want.root || config.InContainer() != want.inContainer {
+			t.Errorf("%q: root %q, in a container %v; want %q, %v", value, config.HostRoot, config.InContainer(), want.root, want.inContainer)
+		}
 	}
 }

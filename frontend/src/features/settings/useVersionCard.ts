@@ -8,7 +8,6 @@ import { checkForUpdate, requestUpdate } from '../../lib/api/updates'
 import { canManageUpdates } from '../../lib/roles'
 import {
   checkFailureText,
-  installCommand,
   noteLines,
   updateObstacle,
   updateOutcome,
@@ -77,12 +76,12 @@ export function useVersionCard() {
       : null,
     outcome: status ? updateOutcome(status) : null,
     obstacle: canManage && !running ? obstacle : null,
-    command: installCommand,
     /** Copy needs a secure context (HTTPS or localhost); the text can be selected otherwise. */
     canCopy: clipboard !== undefined,
     copied,
     copyCommand: () => {
-      clipboard?.writeText(installCommand).then(
+      if (!obstacle?.command) return
+      clipboard?.writeText(obstacle.command).then(
         () => setCopied(true),
         () => setCopied(false),
       )

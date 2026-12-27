@@ -17,6 +17,8 @@ type MonitoringConfig struct {
 	DockerStatsInterval time.Duration
 	DockerScanInterval  time.Duration
 	Retention           time.Duration
+	// InContainer tells the interface how this Manager was installed.
+	InContainer bool
 }
 
 type MonitoringUsecase struct {
@@ -554,6 +556,7 @@ type EffectiveSettings struct {
 	RetentionSource string
 	System          domain.CollectorStatus
 	Docker          domain.CollectorStatus
+	InContainer     bool
 }
 
 func (u *MonitoringUsecase) Settings() EffectiveSettings {
@@ -572,5 +575,6 @@ func (u *MonitoringUsecase) Settings() EffectiveSettings {
 		RetentionSource:                source,
 		System:                         systemStatus,
 		Docker:                         dockerStatus,
+		InContainer:                    u.config.InContainer,
 	}
 }

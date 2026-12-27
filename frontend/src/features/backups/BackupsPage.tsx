@@ -29,6 +29,21 @@ import { useBackupsPage, type BackupsPageModel } from './useBackupsPage'
 export function BackupsPage() {
   const page = useBackupsPage()
   const { summary } = page
+  if (summary.state.absent) {
+    return (
+      <div className="space-y-4">
+        <PageHeader
+          title="Sauvegardes"
+          breadcrumb={[{ label: 'Système' }, { label: 'Sauvegardes' }]}
+        />
+        <EmptyState
+          icon={DatabaseBackup}
+          title="Sauvegardes indisponibles"
+          description={summary.state.absent}
+        />
+      </div>
+    )
+  }
   return (
     <div className="space-y-4">
       <PageHeader
