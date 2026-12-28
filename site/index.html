@@ -8,8 +8,15 @@
     </title>
     <meta
       name="description"
-      content="MonoOps supervise et administre le serveur Linux de production qui l'héberge et ses conteneurs Docker : métriques, journaux systemd, alertes, sauvegardes restic, vulnérabilités. Un binaire Go, un fichier SQLite, aucun cloud."
+      content="MonoOps supervise et administre une machine Linux : métriques, Docker, journaux systemd, alertes, sauvegardes, vulnérabilités et événements CrowdSec ou Suricata. Auto-hébergé, en natif ou avec Docker Compose."
     />
+    <link rel="canonical" href="https://alexandrebouttierdev.github.io/monoops/" />
+    <meta
+      property="og:image"
+      content="https://alexandrebouttierdev.github.io/monoops/screens/overview.webp"
+    />
+    <meta property="og:image:alt" content="Tableau de bord MonoOps affichant les métriques d'un serveur Linux." />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="author" content="Alexandre Bouttier" />
     <meta property="og:title" content="MonoOps" />
     <meta
@@ -772,6 +779,9 @@
         max-width: 880px;
         overflow: hidden;
       }
+      .tabs[hidden] {
+        display: none;
+      }
       .tabs {
         display: flex;
         align-items: center;
@@ -820,6 +830,13 @@
       }
       .terminal pre[hidden] {
         display: none;
+      }
+      .install-note {
+        width: 100%;
+        max-width: 880px;
+        margin-top: 16px;
+        color: var(--text-2);
+        font-size: 14px;
       }
       .c {
         color: var(--text-3);
@@ -1597,6 +1614,20 @@
             <article class="card feature">
               <span class="icon"
                 ><svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" />
+                  <path d="M8.5 12.5 11 15l5-6" /></svg
+              ></span>
+              <h3>Événements de sécurité</h3>
+              <p>
+                Consultez les alertes et décisions CrowdSec ainsi que les
+                événements Suricata, depuis la machine locale ou un équipement
+                distant. Lecture seule : MonoOps ne modifie pas vos outils.
+              </p>
+              <a href="https://github.com/alexandrebouttierdev/monoops/blob/dev/docs/SECURITY_MODULE.md">Guide CrowdSec, Suricata et OPNsense →</a>
+            </article>
+            <article class="card feature">
+              <span class="icon"
+                ><svg viewBox="0 0 24 24" aria-hidden="true">
                   <circle cx="9" cy="8" r="4" />
                   <path d="M2 21a7 7 0 0 1 14 0" />
                   <path d="M19 8v6M16 11h6" /></svg
@@ -1692,14 +1723,12 @@
               ><span>SQLite, sans serveur de base de données à maintenir.</span>
             </div>
             <div>
-              <strong>0 cloud</strong
-              ><span>Aucun compte tiers, aucun service en ligne requis.</span>
+              <strong>Autonome</strong
+              ><span>Pas de plateforme cloud centrale ni de compte MonoOps à créer.</span>
             </div>
             <div>
-              <strong>Natif</strong
-              ><span
-                >Des unités systemd, sans Docker Compose ni conteneur.</span
-              >
+              <strong>2 modes</strong
+              ><span>Installation native avec systemd ou Docker Compose.</span>
             </div>
           </div>
         </div>
@@ -1719,6 +1748,10 @@
             <a
               href="https://github.com/alexandrebouttierdev/monoops/blob/dev/docs/SECURITY.md"
               >Lire les exigences de sécurité →</a
+            >
+            <a
+              href="https://github.com/alexandrebouttierdev/monoops/blob/dev/docs/SECURITY_MODULE.md"
+              >Configurer CrowdSec, Suricata ou OPNsense →</a
             >
           </div>
           <ul class="guarantees">
@@ -1771,35 +1804,54 @@
         <div class="wrap install">
           <div class="section-head">
             <span class="kicker">Installation</span>
-            <h2 id="installation-titre">Une installation native, sans conteneur.</h2>
+            <h2 id="installation-titre">Deux façons de déployer MonoOps.</h2>
             <p>
-              Un installateur vérifie l'archive, configure systemd et préserve
-              vos données lors des mises à jour. Debian 13, amd64 et arm64.
+              Choisissez une installation native avec systemd ou un déploiement
+              Docker Compose. Les deux modes supervisent la machine qui héberge
+              le Manager ; certaines fonctions d'administration restent propres
+              à l'installation native.
             </p>
           </div>
           <div class="card terminal">
-            <div class="tabs" role="tablist" aria-label="Installation MonoOps">
-              <span class="tab" role="presentation">Commande d'installation</span>
+            <div class="tabs" role="tablist" aria-label="Mode d'installation MonoOps" hidden>
+              <button class="tab" id="tab-native" type="button" role="tab"
+                aria-selected="true" aria-controls="code-native" tabindex="0"
+              >Natif · systemd</button>
+              <button class="tab" id="tab-docker" type="button" role="tab"
+                aria-selected="false" aria-controls="code-docker" tabindex="-1"
+              >Docker Compose</button>
               <button class="copy" type="button">Copier</button>
             </div>
-            <pre id="code-install"><code>curl -fsSL https://raw.githubusercontent.com/alexandrebouttierdev/monoops/main/install.sh | sudo bash</code></pre>
+            <pre id="code-native" class="install-panel"><code>curl -fsSL https://raw.githubusercontent.com/alexandrebouttierdev/monoops/main/install.sh | sudo bash</code></pre>
+            <pre id="code-docker" class="install-panel"><code>mkdir -p ~/monoops && cd ~/monoops
+curl -fsSLO https://raw.githubusercontent.com/alexandrebouttierdev/monoops/main/deployments/docker/compose.yaml
+printf 'DOCKER_GID=%s\nJOURNAL_GID=%s\n' "$(stat -L -c %g /var/run/docker.sock)" "$(getent group systemd-journal | cut -d: -f3)" > .env
+head -c 32 /dev/urandom | base64 | sudo install -o 10001 -g 10001 -m 0400 /dev/stdin monoops-secrets-key
+docker compose up -d</code></pre>
           </div>
+          <p class="install-note">
+            En Docker Compose, la configuration du coffre de secrets et des
+            groupes système est nécessaire avant le démarrage. Les sauvegardes,
+            l'analyse Grype et les actions systemd ne sont pas disponibles dans
+            ce mode. Consultez le guide complet avant un déploiement en production.
+          </p>
           <ol class="steps">
             <li class="card">
-              <small>Étape 1</small><strong>Téléchargement vérifié</strong>
-              <span>Dernière release stable et contrôle SHA-256 avant extraction.</span>
+              <small>Étape 1</small><strong>Préparer l'hôte</strong>
+              <span>Linux amd64 ou arm64 ; Docker Engine et Compose 2.24+ pour le mode conteneur.</span>
             </li>
             <li class="card">
-              <small>Étape 2</small><strong>Installation systemd</strong>
-              <span>Comptes dédiés, clé chiffrée et proxy Docker si Docker est présent.</span>
+              <small>Étape 2</small><strong>Installer et configurer</strong>
+              <span>Vérification SHA-256 en natif ; groupes et clé du coffre en Docker.</span>
             </li>
             <li class="card">
-              <small>Étape 3</small><strong>Prêt à utiliser</strong>
-              <span>Ouvrez http://machine:8080 et changez le mot de passe initial.</span>
+              <small>Étape 3</small><strong>Ouvrir MonoOps</strong>
+              <span>Accédez au port 8080 et remplacez le mot de passe initial.</span>
             </li>
           </ol>
           <p>
             <a href="https://github.com/alexandrebouttierdev/monoops#installation">Guide d'installation complet →</a>
+            · <a href="https://github.com/alexandrebouttierdev/monoops/blob/dev/docs/README.md">Toute la documentation →</a>
             · <a href="https://github.com/alexandrebouttierdev/monoops/blob/main/uninstall.sh">Désinstallation</a>
           </p>
         </div>
@@ -1852,6 +1904,12 @@
             </div>
             <div>
               <b>Documentation</b
+              ><a
+                href="https://github.com/alexandrebouttierdev/monoops/blob/dev/docs/README.md"
+                >Index de la documentation</a
+              ><a
+                href="https://github.com/alexandrebouttierdev/monoops/blob/dev/docs/SECURITY_MODULE.md"
+                >CrowdSec, Suricata et OPNsense</a
               ><a
                 href="https://github.com/alexandrebouttierdev/monoops/blob/dev/docs/PRODUCT_SPEC.md"
                 >Spécification</a
@@ -1907,6 +1965,10 @@
             ).hidden = !on;
           });
         };
+        if (tabs.length) {
+          select(tabs[0]);
+          document.querySelector("#installation .tabs").hidden = false;
+        }
         tabs.forEach((tab, index) => {
           tab.addEventListener("click", () => select(tab));
           tab.addEventListener("keydown", (event) => {
@@ -1950,7 +2012,7 @@
         const copy = document.querySelector(".copy");
         copy.addEventListener("click", async () => {
           const block = document.querySelector(
-            "#code-install code",
+            "#installation .install-panel:not([hidden]) code",
           );
           try {
             await navigator.clipboard.writeText(block.innerText);

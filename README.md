@@ -813,6 +813,8 @@ Les machines installées refusent une release non signée : le workflow signe `S
 
 ## Documentation
 
+Commencez par l'[index de la documentation](docs/README.md), qui oriente vers les guides d'installation, d'utilisation, d'exploitation et les références techniques.
+
 | Document | Contenu |
 |---|---|
 | [Spécification produit](docs/PRODUCT_SPEC.md) | Périmètre, décisions, état |

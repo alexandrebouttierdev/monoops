@@ -4,7 +4,7 @@ Fichier de référence unique pour tout assistant de code (Claude Code, Cursor, 
 
 ## Référence obligatoire
 
-Lire `README.md` et tous les fichiers de `docs/` avant toute modification structurante. Ils sont la source de vérité (v2.1) :
+Lire `README.md` et tous les fichiers de `docs/` avant toute modification structurante. Ils constituent les références de vérité du projet ; vérifier leur cohérence avec le code avant toute modification :
 
 | Document | Rôle |
 |---|---|

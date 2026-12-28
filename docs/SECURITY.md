@@ -1,7 +1,5 @@
 # Exigences de sécurité — MonoOps
 
-Version 2.1 — 22 novembre 2026
-
 ## Authentification locale et HTTP
 
 - Authentification locale par identifiant et mot de passe ; hash Argon2id recommandé.
