@@ -25,6 +25,7 @@ import (
 	"monoops/backend/ent/predicate"
 	"monoops/backend/ent/recoverycode"
 	"monoops/backend/ent/securitypolicy"
+	"monoops/backend/ent/securitysource"
 	"monoops/backend/ent/session"
 	"monoops/backend/ent/totpsecret"
 	"monoops/backend/ent/user"
@@ -66,6 +67,7 @@ const (
 	TypeNotificationChannel  = "NotificationChannel"
 	TypeRecoveryCode         = "RecoveryCode"
 	TypeSecurityPolicy       = "SecurityPolicy"
+	TypeSecuritySource       = "SecuritySource"
 	TypeSession              = "Session"
 	TypeTotpSecret           = "TotpSecret"
 	TypeUser                 = "User"
@@ -3735,6 +3737,8 @@ type AppSettingMutation struct {
 	addmetrics_retention_days            *int
 	vulnerability_scan_interval_hours    *int
 	addvulnerability_scan_interval_hours *int
+	security_retention_days              *int
+	addsecurity_retention_days           *int
 	updated_at                           *time.Time
 	clearedFields                        map[string]struct{}
 	done                                 bool
@@ -4022,6 +4026,76 @@ func (m *AppSettingMutation) ResetVulnerabilityScanIntervalHours() {
 	delete(m.clearedFields, appsetting.FieldVulnerabilityScanIntervalHours)
 }
 
+// SetSecurityRetentionDays sets the "security_retention_days" field.
+func (m *AppSettingMutation) SetSecurityRetentionDays(i int) {
+	m.security_retention_days = &i
+	m.addsecurity_retention_days = nil
+}
+
+// SecurityRetentionDays returns the value of the "security_retention_days" field in the mutation.
+func (m *AppSettingMutation) SecurityRetentionDays() (r int, exists bool) {
+	v := m.security_retention_days
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSecurityRetentionDays returns the old "security_retention_days" field's value of the AppSetting entity.
+// If the AppSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AppSettingMutation) OldSecurityRetentionDays(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSecurityRetentionDays is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSecurityRetentionDays requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSecurityRetentionDays: %w", err)
+	}
+	return oldValue.SecurityRetentionDays, nil
+}
+
+// AddSecurityRetentionDays adds i to the "security_retention_days" field.
+func (m *AppSettingMutation) AddSecurityRetentionDays(i int) {
+	if m.addsecurity_retention_days != nil {
+		*m.addsecurity_retention_days += i
+	} else {
+		m.addsecurity_retention_days = &i
+	}
+}
+
+// AddedSecurityRetentionDays returns the value that was added to the "security_retention_days" field in this mutation.
+func (m *AppSettingMutation) AddedSecurityRetentionDays() (r int, exists bool) {
+	v := m.addsecurity_retention_days
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearSecurityRetentionDays clears the value of the "security_retention_days" field.
+func (m *AppSettingMutation) ClearSecurityRetentionDays() {
+	m.security_retention_days = nil
+	m.addsecurity_retention_days = nil
+	m.clearedFields[appsetting.FieldSecurityRetentionDays] = struct{}{}
+}
+
+// SecurityRetentionDaysCleared returns if the "security_retention_days" field was cleared in this mutation.
+func (m *AppSettingMutation) SecurityRetentionDaysCleared() bool {
+	_, ok := m.clearedFields[appsetting.FieldSecurityRetentionDays]
+	return ok
+}
+
+// ResetSecurityRetentionDays resets all changes to the "security_retention_days" field.
+func (m *AppSettingMutation) ResetSecurityRetentionDays() {
+	m.security_retention_days = nil
+	m.addsecurity_retention_days = nil
+	delete(m.clearedFields, appsetting.FieldSecurityRetentionDays)
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (m *AppSettingMutation) SetUpdatedAt(t time.Time) {
 	m.updated_at = &t
@@ -4092,7 +4166,7 @@ func (m *AppSettingMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AppSettingMutation) Fields() []string {
-	fields := make([]string, 0, 4)
+	fields := make([]string, 0, 5)
 	if m.singleton_key != nil {
 		fields = append(fields, appsetting.FieldSingletonKey)
 	}
@@ -4101,6 +4175,9 @@ func (m *AppSettingMutation) Fields() []string {
 	}
 	if m.vulnerability_scan_interval_hours != nil {
 		fields = append(fields, appsetting.FieldVulnerabilityScanIntervalHours)
+	}
+	if m.security_retention_days != nil {
+		fields = append(fields, appsetting.FieldSecurityRetentionDays)
 	}
 	if m.updated_at != nil {
 		fields = append(fields, appsetting.FieldUpdatedAt)
@@ -4119,6 +4196,8 @@ func (m *AppSettingMutation) Field(name string) (ent.Value, bool) {
 		return m.MetricsRetentionDays()
 	case appsetting.FieldVulnerabilityScanIntervalHours:
 		return m.VulnerabilityScanIntervalHours()
+	case appsetting.FieldSecurityRetentionDays:
+		return m.SecurityRetentionDays()
 	case appsetting.FieldUpdatedAt:
 		return m.UpdatedAt()
 	}
@@ -4136,6 +4215,8 @@ func (m *AppSettingMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldMetricsRetentionDays(ctx)
 	case appsetting.FieldVulnerabilityScanIntervalHours:
 		return m.OldVulnerabilityScanIntervalHours(ctx)
+	case appsetting.FieldSecurityRetentionDays:
+		return m.OldSecurityRetentionDays(ctx)
 	case appsetting.FieldUpdatedAt:
 		return m.OldUpdatedAt(ctx)
 	}
@@ -4168,6 +4249,13 @@ func (m *AppSettingMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetVulnerabilityScanIntervalHours(v)
 		return nil
+	case appsetting.FieldSecurityRetentionDays:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSecurityRetentionDays(v)
+		return nil
 	case appsetting.FieldUpdatedAt:
 		v, ok := value.(time.Time)
 		if !ok {
@@ -4189,6 +4277,9 @@ func (m *AppSettingMutation) AddedFields() []string {
 	if m.addvulnerability_scan_interval_hours != nil {
 		fields = append(fields, appsetting.FieldVulnerabilityScanIntervalHours)
 	}
+	if m.addsecurity_retention_days != nil {
+		fields = append(fields, appsetting.FieldSecurityRetentionDays)
+	}
 	return fields
 }
 
@@ -4201,6 +4292,8 @@ func (m *AppSettingMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedMetricsRetentionDays()
 	case appsetting.FieldVulnerabilityScanIntervalHours:
 		return m.AddedVulnerabilityScanIntervalHours()
+	case appsetting.FieldSecurityRetentionDays:
+		return m.AddedSecurityRetentionDays()
 	}
 	return nil, false
 }
@@ -4224,6 +4317,13 @@ func (m *AppSettingMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddVulnerabilityScanIntervalHours(v)
 		return nil
+	case appsetting.FieldSecurityRetentionDays:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddSecurityRetentionDays(v)
+		return nil
 	}
 	return fmt.Errorf("unknown AppSetting numeric field %s", name)
 }
@@ -4237,6 +4337,9 @@ func (m *AppSettingMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(appsetting.FieldVulnerabilityScanIntervalHours) {
 		fields = append(fields, appsetting.FieldVulnerabilityScanIntervalHours)
+	}
+	if m.FieldCleared(appsetting.FieldSecurityRetentionDays) {
+		fields = append(fields, appsetting.FieldSecurityRetentionDays)
 	}
 	return fields
 }
@@ -4258,6 +4361,9 @@ func (m *AppSettingMutation) ClearField(name string) error {
 	case appsetting.FieldVulnerabilityScanIntervalHours:
 		m.ClearVulnerabilityScanIntervalHours()
 		return nil
+	case appsetting.FieldSecurityRetentionDays:
+		m.ClearSecurityRetentionDays()
+		return nil
 	}
 	return fmt.Errorf("unknown AppSetting nullable field %s", name)
 }
@@ -4274,6 +4380,9 @@ func (m *AppSettingMutation) ResetField(name string) error {
 		return nil
 	case appsetting.FieldVulnerabilityScanIntervalHours:
 		m.ResetVulnerabilityScanIntervalHours()
+		return nil
+	case appsetting.FieldSecurityRetentionDays:
+		m.ResetSecurityRetentionDays()
 		return nil
 	case appsetting.FieldUpdatedAt:
 		m.ResetUpdatedAt()
@@ -17652,6 +17761,1048 @@ func (m *SecurityPolicyMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *SecurityPolicyMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown SecurityPolicy edge %s", name)
+}
+
+// SecuritySourceMutation represents an operation that mutates the SecuritySource nodes in the graph.
+type SecuritySourceMutation struct {
+	config
+	op                   Op
+	typ                  string
+	id                   *uuid.UUID
+	name                 *string
+	_type                *string
+	enabled              *bool
+	settings             *string
+	secret               *string
+	last_success_at      *time.Time
+	failing_since        *time.Time
+	last_error           *string
+	last_error_status    *int
+	addlast_error_status *int
+	decisions_truncated  *bool
+	created_at           *time.Time
+	updated_at           *time.Time
+	clearedFields        map[string]struct{}
+	done                 bool
+	oldValue             func(context.Context) (*SecuritySource, error)
+	predicates           []predicate.SecuritySource
+}
+
+var _ ent.Mutation = (*SecuritySourceMutation)(nil)
+
+// securitysourceOption allows management of the mutation configuration using functional options.
+type securitysourceOption func(*SecuritySourceMutation)
+
+// newSecuritySourceMutation creates new mutation for the SecuritySource entity.
+func newSecuritySourceMutation(c config, op Op, opts ...securitysourceOption) *SecuritySourceMutation {
+	m := &SecuritySourceMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeSecuritySource,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withSecuritySourceID sets the ID field of the mutation.
+func withSecuritySourceID(id uuid.UUID) securitysourceOption {
+	return func(m *SecuritySourceMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *SecuritySource
+		)
+		m.oldValue = func(ctx context.Context) (*SecuritySource, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().SecuritySource.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withSecuritySource sets the old SecuritySource of the mutation.
+func withSecuritySource(node *SecuritySource) securitysourceOption {
+	return func(m *SecuritySourceMutation) {
+		m.oldValue = func(context.Context) (*SecuritySource, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m SecuritySourceMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m SecuritySourceMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of SecuritySource entities.
+func (m *SecuritySourceMutation) SetID(id uuid.UUID) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *SecuritySourceMutation) ID() (id uuid.UUID, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *SecuritySourceMutation) IDs(ctx context.Context) ([]uuid.UUID, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []uuid.UUID{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().SecuritySource.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetName sets the "name" field.
+func (m *SecuritySourceMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *SecuritySourceMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the SecuritySource entity.
+// If the SecuritySource object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SecuritySourceMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *SecuritySourceMutation) ResetName() {
+	m.name = nil
+}
+
+// SetType sets the "type" field.
+func (m *SecuritySourceMutation) SetType(s string) {
+	m._type = &s
+}
+
+// GetType returns the value of the "type" field in the mutation.
+func (m *SecuritySourceMutation) GetType() (r string, exists bool) {
+	v := m._type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldType returns the old "type" field's value of the SecuritySource entity.
+// If the SecuritySource object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SecuritySourceMutation) OldType(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldType: %w", err)
+	}
+	return oldValue.Type, nil
+}
+
+// ResetType resets all changes to the "type" field.
+func (m *SecuritySourceMutation) ResetType() {
+	m._type = nil
+}
+
+// SetEnabled sets the "enabled" field.
+func (m *SecuritySourceMutation) SetEnabled(b bool) {
+	m.enabled = &b
+}
+
+// Enabled returns the value of the "enabled" field in the mutation.
+func (m *SecuritySourceMutation) Enabled() (r bool, exists bool) {
+	v := m.enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEnabled returns the old "enabled" field's value of the SecuritySource entity.
+// If the SecuritySource object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SecuritySourceMutation) OldEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEnabled: %w", err)
+	}
+	return oldValue.Enabled, nil
+}
+
+// ResetEnabled resets all changes to the "enabled" field.
+func (m *SecuritySourceMutation) ResetEnabled() {
+	m.enabled = nil
+}
+
+// SetSettings sets the "settings" field.
+func (m *SecuritySourceMutation) SetSettings(s string) {
+	m.settings = &s
+}
+
+// Settings returns the value of the "settings" field in the mutation.
+func (m *SecuritySourceMutation) Settings() (r string, exists bool) {
+	v := m.settings
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSettings returns the old "settings" field's value of the SecuritySource entity.
+// If the SecuritySource object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SecuritySourceMutation) OldSettings(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSettings is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSettings requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSettings: %w", err)
+	}
+	return oldValue.Settings, nil
+}
+
+// ResetSettings resets all changes to the "settings" field.
+func (m *SecuritySourceMutation) ResetSettings() {
+	m.settings = nil
+}
+
+// SetSecret sets the "secret" field.
+func (m *SecuritySourceMutation) SetSecret(s string) {
+	m.secret = &s
+}
+
+// Secret returns the value of the "secret" field in the mutation.
+func (m *SecuritySourceMutation) Secret() (r string, exists bool) {
+	v := m.secret
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSecret returns the old "secret" field's value of the SecuritySource entity.
+// If the SecuritySource object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SecuritySourceMutation) OldSecret(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSecret is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSecret requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSecret: %w", err)
+	}
+	return oldValue.Secret, nil
+}
+
+// ResetSecret resets all changes to the "secret" field.
+func (m *SecuritySourceMutation) ResetSecret() {
+	m.secret = nil
+}
+
+// SetLastSuccessAt sets the "last_success_at" field.
+func (m *SecuritySourceMutation) SetLastSuccessAt(t time.Time) {
+	m.last_success_at = &t
+}
+
+// LastSuccessAt returns the value of the "last_success_at" field in the mutation.
+func (m *SecuritySourceMutation) LastSuccessAt() (r time.Time, exists bool) {
+	v := m.last_success_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastSuccessAt returns the old "last_success_at" field's value of the SecuritySource entity.
+// If the SecuritySource object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SecuritySourceMutation) OldLastSuccessAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastSuccessAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastSuccessAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastSuccessAt: %w", err)
+	}
+	return oldValue.LastSuccessAt, nil
+}
+
+// ClearLastSuccessAt clears the value of the "last_success_at" field.
+func (m *SecuritySourceMutation) ClearLastSuccessAt() {
+	m.last_success_at = nil
+	m.clearedFields[securitysource.FieldLastSuccessAt] = struct{}{}
+}
+
+// LastSuccessAtCleared returns if the "last_success_at" field was cleared in this mutation.
+func (m *SecuritySourceMutation) LastSuccessAtCleared() bool {
+	_, ok := m.clearedFields[securitysource.FieldLastSuccessAt]
+	return ok
+}
+
+// ResetLastSuccessAt resets all changes to the "last_success_at" field.
+func (m *SecuritySourceMutation) ResetLastSuccessAt() {
+	m.last_success_at = nil
+	delete(m.clearedFields, securitysource.FieldLastSuccessAt)
+}
+
+// SetFailingSince sets the "failing_since" field.
+func (m *SecuritySourceMutation) SetFailingSince(t time.Time) {
+	m.failing_since = &t
+}
+
+// FailingSince returns the value of the "failing_since" field in the mutation.
+func (m *SecuritySourceMutation) FailingSince() (r time.Time, exists bool) {
+	v := m.failing_since
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFailingSince returns the old "failing_since" field's value of the SecuritySource entity.
+// If the SecuritySource object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SecuritySourceMutation) OldFailingSince(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFailingSince is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFailingSince requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFailingSince: %w", err)
+	}
+	return oldValue.FailingSince, nil
+}
+
+// ClearFailingSince clears the value of the "failing_since" field.
+func (m *SecuritySourceMutation) ClearFailingSince() {
+	m.failing_since = nil
+	m.clearedFields[securitysource.FieldFailingSince] = struct{}{}
+}
+
+// FailingSinceCleared returns if the "failing_since" field was cleared in this mutation.
+func (m *SecuritySourceMutation) FailingSinceCleared() bool {
+	_, ok := m.clearedFields[securitysource.FieldFailingSince]
+	return ok
+}
+
+// ResetFailingSince resets all changes to the "failing_since" field.
+func (m *SecuritySourceMutation) ResetFailingSince() {
+	m.failing_since = nil
+	delete(m.clearedFields, securitysource.FieldFailingSince)
+}
+
+// SetLastError sets the "last_error" field.
+func (m *SecuritySourceMutation) SetLastError(s string) {
+	m.last_error = &s
+}
+
+// LastError returns the value of the "last_error" field in the mutation.
+func (m *SecuritySourceMutation) LastError() (r string, exists bool) {
+	v := m.last_error
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastError returns the old "last_error" field's value of the SecuritySource entity.
+// If the SecuritySource object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SecuritySourceMutation) OldLastError(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastError is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastError requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastError: %w", err)
+	}
+	return oldValue.LastError, nil
+}
+
+// ClearLastError clears the value of the "last_error" field.
+func (m *SecuritySourceMutation) ClearLastError() {
+	m.last_error = nil
+	m.clearedFields[securitysource.FieldLastError] = struct{}{}
+}
+
+// LastErrorCleared returns if the "last_error" field was cleared in this mutation.
+func (m *SecuritySourceMutation) LastErrorCleared() bool {
+	_, ok := m.clearedFields[securitysource.FieldLastError]
+	return ok
+}
+
+// ResetLastError resets all changes to the "last_error" field.
+func (m *SecuritySourceMutation) ResetLastError() {
+	m.last_error = nil
+	delete(m.clearedFields, securitysource.FieldLastError)
+}
+
+// SetLastErrorStatus sets the "last_error_status" field.
+func (m *SecuritySourceMutation) SetLastErrorStatus(i int) {
+	m.last_error_status = &i
+	m.addlast_error_status = nil
+}
+
+// LastErrorStatus returns the value of the "last_error_status" field in the mutation.
+func (m *SecuritySourceMutation) LastErrorStatus() (r int, exists bool) {
+	v := m.last_error_status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastErrorStatus returns the old "last_error_status" field's value of the SecuritySource entity.
+// If the SecuritySource object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SecuritySourceMutation) OldLastErrorStatus(ctx context.Context) (v *int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastErrorStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastErrorStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastErrorStatus: %w", err)
+	}
+	return oldValue.LastErrorStatus, nil
+}
+
+// AddLastErrorStatus adds i to the "last_error_status" field.
+func (m *SecuritySourceMutation) AddLastErrorStatus(i int) {
+	if m.addlast_error_status != nil {
+		*m.addlast_error_status += i
+	} else {
+		m.addlast_error_status = &i
+	}
+}
+
+// AddedLastErrorStatus returns the value that was added to the "last_error_status" field in this mutation.
+func (m *SecuritySourceMutation) AddedLastErrorStatus() (r int, exists bool) {
+	v := m.addlast_error_status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearLastErrorStatus clears the value of the "last_error_status" field.
+func (m *SecuritySourceMutation) ClearLastErrorStatus() {
+	m.last_error_status = nil
+	m.addlast_error_status = nil
+	m.clearedFields[securitysource.FieldLastErrorStatus] = struct{}{}
+}
+
+// LastErrorStatusCleared returns if the "last_error_status" field was cleared in this mutation.
+func (m *SecuritySourceMutation) LastErrorStatusCleared() bool {
+	_, ok := m.clearedFields[securitysource.FieldLastErrorStatus]
+	return ok
+}
+
+// ResetLastErrorStatus resets all changes to the "last_error_status" field.
+func (m *SecuritySourceMutation) ResetLastErrorStatus() {
+	m.last_error_status = nil
+	m.addlast_error_status = nil
+	delete(m.clearedFields, securitysource.FieldLastErrorStatus)
+}
+
+// SetDecisionsTruncated sets the "decisions_truncated" field.
+func (m *SecuritySourceMutation) SetDecisionsTruncated(b bool) {
+	m.decisions_truncated = &b
+}
+
+// DecisionsTruncated returns the value of the "decisions_truncated" field in the mutation.
+func (m *SecuritySourceMutation) DecisionsTruncated() (r bool, exists bool) {
+	v := m.decisions_truncated
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDecisionsTruncated returns the old "decisions_truncated" field's value of the SecuritySource entity.
+// If the SecuritySource object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SecuritySourceMutation) OldDecisionsTruncated(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDecisionsTruncated is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDecisionsTruncated requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDecisionsTruncated: %w", err)
+	}
+	return oldValue.DecisionsTruncated, nil
+}
+
+// ResetDecisionsTruncated resets all changes to the "decisions_truncated" field.
+func (m *SecuritySourceMutation) ResetDecisionsTruncated() {
+	m.decisions_truncated = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *SecuritySourceMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *SecuritySourceMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the SecuritySource entity.
+// If the SecuritySource object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SecuritySourceMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *SecuritySourceMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *SecuritySourceMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *SecuritySourceMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the SecuritySource entity.
+// If the SecuritySource object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SecuritySourceMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *SecuritySourceMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// Where appends a list predicates to the SecuritySourceMutation builder.
+func (m *SecuritySourceMutation) Where(ps ...predicate.SecuritySource) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the SecuritySourceMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *SecuritySourceMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.SecuritySource, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *SecuritySourceMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *SecuritySourceMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (SecuritySource).
+func (m *SecuritySourceMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *SecuritySourceMutation) Fields() []string {
+	fields := make([]string, 0, 12)
+	if m.name != nil {
+		fields = append(fields, securitysource.FieldName)
+	}
+	if m._type != nil {
+		fields = append(fields, securitysource.FieldType)
+	}
+	if m.enabled != nil {
+		fields = append(fields, securitysource.FieldEnabled)
+	}
+	if m.settings != nil {
+		fields = append(fields, securitysource.FieldSettings)
+	}
+	if m.secret != nil {
+		fields = append(fields, securitysource.FieldSecret)
+	}
+	if m.last_success_at != nil {
+		fields = append(fields, securitysource.FieldLastSuccessAt)
+	}
+	if m.failing_since != nil {
+		fields = append(fields, securitysource.FieldFailingSince)
+	}
+	if m.last_error != nil {
+		fields = append(fields, securitysource.FieldLastError)
+	}
+	if m.last_error_status != nil {
+		fields = append(fields, securitysource.FieldLastErrorStatus)
+	}
+	if m.decisions_truncated != nil {
+		fields = append(fields, securitysource.FieldDecisionsTruncated)
+	}
+	if m.created_at != nil {
+		fields = append(fields, securitysource.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, securitysource.FieldUpdatedAt)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *SecuritySourceMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case securitysource.FieldName:
+		return m.Name()
+	case securitysource.FieldType:
+		return m.GetType()
+	case securitysource.FieldEnabled:
+		return m.Enabled()
+	case securitysource.FieldSettings:
+		return m.Settings()
+	case securitysource.FieldSecret:
+		return m.Secret()
+	case securitysource.FieldLastSuccessAt:
+		return m.LastSuccessAt()
+	case securitysource.FieldFailingSince:
+		return m.FailingSince()
+	case securitysource.FieldLastError:
+		return m.LastError()
+	case securitysource.FieldLastErrorStatus:
+		return m.LastErrorStatus()
+	case securitysource.FieldDecisionsTruncated:
+		return m.DecisionsTruncated()
+	case securitysource.FieldCreatedAt:
+		return m.CreatedAt()
+	case securitysource.FieldUpdatedAt:
+		return m.UpdatedAt()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *SecuritySourceMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case securitysource.FieldName:
+		return m.OldName(ctx)
+	case securitysource.FieldType:
+		return m.OldType(ctx)
+	case securitysource.FieldEnabled:
+		return m.OldEnabled(ctx)
+	case securitysource.FieldSettings:
+		return m.OldSettings(ctx)
+	case securitysource.FieldSecret:
+		return m.OldSecret(ctx)
+	case securitysource.FieldLastSuccessAt:
+		return m.OldLastSuccessAt(ctx)
+	case securitysource.FieldFailingSince:
+		return m.OldFailingSince(ctx)
+	case securitysource.FieldLastError:
+		return m.OldLastError(ctx)
+	case securitysource.FieldLastErrorStatus:
+		return m.OldLastErrorStatus(ctx)
+	case securitysource.FieldDecisionsTruncated:
+		return m.OldDecisionsTruncated(ctx)
+	case securitysource.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case securitysource.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	}
+	return nil, fmt.Errorf("unknown SecuritySource field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SecuritySourceMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case securitysource.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case securitysource.FieldType:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetType(v)
+		return nil
+	case securitysource.FieldEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEnabled(v)
+		return nil
+	case securitysource.FieldSettings:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSettings(v)
+		return nil
+	case securitysource.FieldSecret:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSecret(v)
+		return nil
+	case securitysource.FieldLastSuccessAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastSuccessAt(v)
+		return nil
+	case securitysource.FieldFailingSince:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFailingSince(v)
+		return nil
+	case securitysource.FieldLastError:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastError(v)
+		return nil
+	case securitysource.FieldLastErrorStatus:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastErrorStatus(v)
+		return nil
+	case securitysource.FieldDecisionsTruncated:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDecisionsTruncated(v)
+		return nil
+	case securitysource.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case securitysource.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SecuritySource field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *SecuritySourceMutation) AddedFields() []string {
+	var fields []string
+	if m.addlast_error_status != nil {
+		fields = append(fields, securitysource.FieldLastErrorStatus)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *SecuritySourceMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case securitysource.FieldLastErrorStatus:
+		return m.AddedLastErrorStatus()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *SecuritySourceMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case securitysource.FieldLastErrorStatus:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddLastErrorStatus(v)
+		return nil
+	}
+	return fmt.Errorf("unknown SecuritySource numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *SecuritySourceMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(securitysource.FieldLastSuccessAt) {
+		fields = append(fields, securitysource.FieldLastSuccessAt)
+	}
+	if m.FieldCleared(securitysource.FieldFailingSince) {
+		fields = append(fields, securitysource.FieldFailingSince)
+	}
+	if m.FieldCleared(securitysource.FieldLastError) {
+		fields = append(fields, securitysource.FieldLastError)
+	}
+	if m.FieldCleared(securitysource.FieldLastErrorStatus) {
+		fields = append(fields, securitysource.FieldLastErrorStatus)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *SecuritySourceMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *SecuritySourceMutation) ClearField(name string) error {
+	switch name {
+	case securitysource.FieldLastSuccessAt:
+		m.ClearLastSuccessAt()
+		return nil
+	case securitysource.FieldFailingSince:
+		m.ClearFailingSince()
+		return nil
+	case securitysource.FieldLastError:
+		m.ClearLastError()
+		return nil
+	case securitysource.FieldLastErrorStatus:
+		m.ClearLastErrorStatus()
+		return nil
+	}
+	return fmt.Errorf("unknown SecuritySource nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *SecuritySourceMutation) ResetField(name string) error {
+	switch name {
+	case securitysource.FieldName:
+		m.ResetName()
+		return nil
+	case securitysource.FieldType:
+		m.ResetType()
+		return nil
+	case securitysource.FieldEnabled:
+		m.ResetEnabled()
+		return nil
+	case securitysource.FieldSettings:
+		m.ResetSettings()
+		return nil
+	case securitysource.FieldSecret:
+		m.ResetSecret()
+		return nil
+	case securitysource.FieldLastSuccessAt:
+		m.ResetLastSuccessAt()
+		return nil
+	case securitysource.FieldFailingSince:
+		m.ResetFailingSince()
+		return nil
+	case securitysource.FieldLastError:
+		m.ResetLastError()
+		return nil
+	case securitysource.FieldLastErrorStatus:
+		m.ResetLastErrorStatus()
+		return nil
+	case securitysource.FieldDecisionsTruncated:
+		m.ResetDecisionsTruncated()
+		return nil
+	case securitysource.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case securitysource.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	}
+	return fmt.Errorf("unknown SecuritySource field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *SecuritySourceMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *SecuritySourceMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *SecuritySourceMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *SecuritySourceMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *SecuritySourceMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *SecuritySourceMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *SecuritySourceMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown SecuritySource unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *SecuritySourceMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown SecuritySource edge %s", name)
 }
 
 // SessionMutation represents an operation that mutates the Session nodes in the graph.

@@ -313,7 +313,78 @@ function RuleForm({ page }: { page: AlertRulesPanelModel }) {
             </Field>
           )}
 
-          {type !== 'unit_failed' && type !== 'vulnerabilities' && type !== 'backup' && (
+          {(type === 'security_source' || type === 'security_events') && (
+            <Field id="ruleSource" label="Source de sécurité">
+              <Select id="ruleSource" containerClassName="w-full" {...register('sourceId')}>
+                {options.sources.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+
+          {type === 'security_events' && (
+            <>
+              <Field
+                id="ruleSecuritySeverity"
+                label="Sévérité des événements"
+                hint="CrowdSec ne donne pas de sévérité à ses alertes."
+              >
+                <Select
+                  id="ruleSecuritySeverity"
+                  containerClassName="w-full"
+                  {...register('securitySeverity')}
+                >
+                  {options.securitySeverities.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+              <Field
+                id="ruleMatch"
+                label="Contenant (facultatif)"
+                hint="Scénario, message ou adresse."
+                error={errors.match?.message}
+              >
+                <input
+                  id="ruleMatch"
+                  className={inputClass}
+                  placeholder="ex. ssh"
+                  {...register('match')}
+                />
+              </Field>
+              <Field
+                id="ruleMinEvents"
+                label="Nombre d’événements"
+                error={errors.minEvents?.message}
+              >
+                <input
+                  id="ruleMinEvents"
+                  inputMode="numeric"
+                  className={inputClass}
+                  {...register('minEvents')}
+                />
+              </Field>
+              <Field
+                id="ruleWindow"
+                label="Sur les dernières (minutes)"
+                error={errors.windowMinutes?.message}
+              >
+                <input
+                  id="ruleWindow"
+                  inputMode="numeric"
+                  className={inputClass}
+                  {...register('windowMinutes')}
+                />
+              </Field>
+            </>
+          )}
+
+          {page.hasDuration && (
             <Field id="ruleDuration" label="Pendant (minutes)" error={errors.forMinutes?.message}>
               <input
                 id="ruleDuration"

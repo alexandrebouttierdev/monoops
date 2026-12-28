@@ -32,6 +32,8 @@ const alert = {
     containerName: null,
     unit: null,
     collector: null,
+    sourceId: null,
+    sourceName: null,
   },
 } as unknown as Alert
 

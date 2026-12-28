@@ -12,6 +12,11 @@ export function parseDecimal(value: string): number | null {
   return Number.isFinite(parsed) ? parsed : null
 }
 
+/** Whether a rule of this type waits before it fires. */
+export function hasDuration(type: string): boolean {
+  return !['unit_failed', 'vulnerabilities', 'backup', 'security_events'].includes(type)
+}
+
 export const alertRuleSchema = z
   .object({
     name: z.string().trim().min(1, 'Nom requis').max(100, 'Maximum 100 caractères'),
@@ -23,6 +28,8 @@ export const alertRuleSchema = z
       'collector',
       'vulnerabilities',
       'backup',
+      'security_source',
+      'security_events',
     ]),
     severity: z.enum(['info', 'warning', 'critical']),
     enabled: z.boolean(),
@@ -39,6 +46,11 @@ export const alertRuleSchema = z
     vulnSeverity: z.enum(['critical', 'high', 'medium', 'low']),
     fixableOnly: z.boolean(),
     maxAgeHours: z.string(),
+    sourceId: z.string(),
+    securitySeverity: z.enum(['', 'critical', 'high', 'medium', 'low', 'info', 'none']),
+    match: z.string().max(100, 'Maximum 100 caractères'),
+    minEvents: z.string(),
+    windowMinutes: z.string(),
   })
   .superRefine((values, ctx) => {
     const metricRule = values.type === 'host_metric' || values.type === 'container_metric'
@@ -69,11 +81,25 @@ export const alertRuleSchema = z
           message: 'Nombre entier d’heures, de 1 à 720',
         })
     }
-    if (
-      values.type !== 'unit_failed' &&
-      values.type !== 'vulnerabilities' &&
-      values.type !== 'backup'
-    ) {
+    if (values.type === 'security_events') {
+      const integerWithin = (value: string, min: number, max: number) => {
+        const parsed = parseDecimal(value)
+        return parsed !== null && Number.isInteger(parsed) && parsed >= min && parsed <= max
+      }
+      if (!integerWithin(values.minEvents, 1, 10_000))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['minEvents'],
+          message: 'Nombre entier, de 1 à 10 000',
+        })
+      if (!integerWithin(values.windowMinutes, 5, 1440))
+        ctx.addIssue({
+          code: 'custom',
+          path: ['windowMinutes'],
+          message: 'Nombre entier de minutes, de 5 à 1 440',
+        })
+    }
+    if (hasDuration(values.type)) {
       const minutes = parseDecimal(values.forMinutes)
       if (minutes === null || minutes < 0 || minutes > 1440)
         ctx.addIssue({

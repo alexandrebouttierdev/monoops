@@ -96,6 +96,33 @@ func (_u *AppSettingUpdate) ClearVulnerabilityScanIntervalHours() *AppSettingUpd
 	return _u
 }
 
+// SetSecurityRetentionDays sets the "security_retention_days" field.
+func (_u *AppSettingUpdate) SetSecurityRetentionDays(v int) *AppSettingUpdate {
+	_u.mutation.ResetSecurityRetentionDays()
+	_u.mutation.SetSecurityRetentionDays(v)
+	return _u
+}
+
+// SetNillableSecurityRetentionDays sets the "security_retention_days" field if the given value is not nil.
+func (_u *AppSettingUpdate) SetNillableSecurityRetentionDays(v *int) *AppSettingUpdate {
+	if v != nil {
+		_u.SetSecurityRetentionDays(*v)
+	}
+	return _u
+}
+
+// AddSecurityRetentionDays adds value to the "security_retention_days" field.
+func (_u *AppSettingUpdate) AddSecurityRetentionDays(v int) *AppSettingUpdate {
+	_u.mutation.AddSecurityRetentionDays(v)
+	return _u
+}
+
+// ClearSecurityRetentionDays clears the value of the "security_retention_days" field.
+func (_u *AppSettingUpdate) ClearSecurityRetentionDays() *AppSettingUpdate {
+	_u.mutation.ClearSecurityRetentionDays()
+	return _u
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (_u *AppSettingUpdate) SetUpdatedAt(v time.Time) *AppSettingUpdate {
 	_u.mutation.SetUpdatedAt(v)
@@ -186,6 +213,15 @@ func (_u *AppSettingUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	if _u.mutation.VulnerabilityScanIntervalHoursCleared() {
 		_spec.ClearField(appsetting.FieldVulnerabilityScanIntervalHours, field.TypeInt)
 	}
+	if value, ok := _u.mutation.SecurityRetentionDays(); ok {
+		_spec.SetField(appsetting.FieldSecurityRetentionDays, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedSecurityRetentionDays(); ok {
+		_spec.AddField(appsetting.FieldSecurityRetentionDays, field.TypeInt, value)
+	}
+	if _u.mutation.SecurityRetentionDaysCleared() {
+		_spec.ClearField(appsetting.FieldSecurityRetentionDays, field.TypeInt)
+	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(appsetting.FieldUpdatedAt, field.TypeTime, value)
 	}
@@ -274,6 +310,33 @@ func (_u *AppSettingUpdateOne) AddVulnerabilityScanIntervalHours(v int) *AppSett
 // ClearVulnerabilityScanIntervalHours clears the value of the "vulnerability_scan_interval_hours" field.
 func (_u *AppSettingUpdateOne) ClearVulnerabilityScanIntervalHours() *AppSettingUpdateOne {
 	_u.mutation.ClearVulnerabilityScanIntervalHours()
+	return _u
+}
+
+// SetSecurityRetentionDays sets the "security_retention_days" field.
+func (_u *AppSettingUpdateOne) SetSecurityRetentionDays(v int) *AppSettingUpdateOne {
+	_u.mutation.ResetSecurityRetentionDays()
+	_u.mutation.SetSecurityRetentionDays(v)
+	return _u
+}
+
+// SetNillableSecurityRetentionDays sets the "security_retention_days" field if the given value is not nil.
+func (_u *AppSettingUpdateOne) SetNillableSecurityRetentionDays(v *int) *AppSettingUpdateOne {
+	if v != nil {
+		_u.SetSecurityRetentionDays(*v)
+	}
+	return _u
+}
+
+// AddSecurityRetentionDays adds value to the "security_retention_days" field.
+func (_u *AppSettingUpdateOne) AddSecurityRetentionDays(v int) *AppSettingUpdateOne {
+	_u.mutation.AddSecurityRetentionDays(v)
+	return _u
+}
+
+// ClearSecurityRetentionDays clears the value of the "security_retention_days" field.
+func (_u *AppSettingUpdateOne) ClearSecurityRetentionDays() *AppSettingUpdateOne {
+	_u.mutation.ClearSecurityRetentionDays()
 	return _u
 }
 
@@ -396,6 +459,15 @@ func (_u *AppSettingUpdateOne) sqlSave(ctx context.Context) (_node *AppSetting, 
 	}
 	if _u.mutation.VulnerabilityScanIntervalHoursCleared() {
 		_spec.ClearField(appsetting.FieldVulnerabilityScanIntervalHours, field.TypeInt)
+	}
+	if value, ok := _u.mutation.SecurityRetentionDays(); ok {
+		_spec.SetField(appsetting.FieldSecurityRetentionDays, field.TypeInt, value)
+	}
+	if value, ok := _u.mutation.AddedSecurityRetentionDays(); ok {
+		_spec.AddField(appsetting.FieldSecurityRetentionDays, field.TypeInt, value)
+	}
+	if _u.mutation.SecurityRetentionDaysCleared() {
+		_spec.ClearField(appsetting.FieldSecurityRetentionDays, field.TypeInt)
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(appsetting.FieldUpdatedAt, field.TypeTime, value)

@@ -2,7 +2,7 @@ import { Badge } from '../../components/ui/Badge'
 import { ErrorState } from '../../components/ui/ErrorState'
 import { InlineLoader } from '../../components/ui/LoadingState'
 import { formatCount } from '../../lib/format'
-import { PanelLink } from './PanelLink'
+import { PanelLink } from '../../components/ui/PanelLink'
 import { useVulnerabilitiesSummary } from './useVulnerabilitiesSummary'
 
 /** Known vulnerabilities of the system packages, from the last scan. */

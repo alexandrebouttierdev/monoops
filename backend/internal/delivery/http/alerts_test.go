@@ -219,7 +219,7 @@ func TestAlertRuleManagement(t *testing.T) {
 		} `json:"catalog"`
 	}
 	decodeBody(t, response, &rules)
-	if response.Code != http.StatusOK || len(rules.Rules) != 7 {
+	if response.Code != http.StatusOK || len(rules.Rules) != 9 {
 		t.Fatalf("rules = %d %d", response.Code, len(rules.Rules))
 	}
 	if labels := rules.Catalog.HostMetrics["filesystem.percent"]; len(labels) != 2 || rules.Catalog.ContainerMetrics["memory.percent"] == nil ||

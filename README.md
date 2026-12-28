@@ -82,7 +82,7 @@ Aucune valeur inventée : une donnée absente s'affiche comme indisponible, un m
 
 ### 🔔 Alertes et notifications
 
-- Règles sur les métriques, les conteneurs, les unités en échec, les collecteurs, les sauvegardes et les vulnérabilités, évaluées toutes les 15 s.
+- Règles sur les métriques, les conteneurs, les unités en échec, les collecteurs, les sauvegardes, les vulnérabilités et les événements de sécurité, évaluées toutes les 15 s.
 - Cycle de vie complet : déclenchement, acquittement, résolution, historique, indicateurs, silences.
 - Canaux **Telegram, Discord, Gotify, ntfy, e-mail (SMTP) et webhook signé** HMAC-SHA256, avec regroupement et renotification.
 
@@ -97,6 +97,11 @@ Aucune valeur inventée : une donnée absente s'affiche comme indisponible, un m
 
 - Analyse des paquets système par [Grype](https://github.com/anchore/grype), dans une unité dédiée : Debian, Ubuntu, Alpine, Fedora, RHEL, Rocky Linux et AlmaLinux 9 et suivantes.
 - Scans quotidiens et à la demande, historique, nouvelles et disparues entre deux scans, règle d'alerte.
+
+### 🚨 Événements de sécurité
+
+- *Optionnel* : alertes et décisions de [CrowdSec](https://www.crowdsec.net/), lues par sa LAPI, sur la machine ou ailleurs. Lecture seule : MonoOps ne bannit et ne débannit rien.
+- Synthèse, événements filtrables, scénarios fréquents, section du tableau de bord et deux règles d'alerte. Installation : [guide du module Sécurité](docs/SECURITY_MODULE.md). Suricata est prévu.
 
 ### 👥 Comptes et sécurité
 
@@ -162,7 +167,7 @@ Le fichier `.env` donne les numéros de deux groupes de la machine, qui changent
 printf 'DOCKER_GID=%s\nJOURNAL_GID=%s\n' "$(stat -L -c %g /var/run/docker.sock)" "$(getent group systemd-journal | cut -d: -f3)" > .env
 ```
 
-Créer la clé du coffre de secrets (double authentification, mots de passe des canaux de notification). La garder avec les sauvegardes : elle ne se retrouve pas.
+Créer la clé du coffre de secrets (double authentification, mots de passe des canaux de notification et des sources de sécurité). La garder avec les sauvegardes : elle ne se retrouve pas.
 
 ```bash
 head -c 32 /dev/urandom | base64 | sudo install -o 10001 -g 10001 -m 0400 /dev/stdin monoops-secrets-key
@@ -314,7 +319,7 @@ L'installateur remplace les binaires et l'interface, met à jour les unités sys
 ## Modules optionnels
 
 > [!NOTE]
-> Cette section décrit l'installation native. Dans une [installation avec Docker](#installer-avec-docker), seules les actions sur les conteneurs sont disponibles pour l'instant.
+> Cette section décrit l'installation native. Dans une [installation avec Docker](#installer-avec-docker), seules les actions sur les conteneurs sont disponibles pour l'instant. Les [sources de sécurité](docs/SECURITY_MODULE.md) ne demandent aucun privilège et fonctionnent dans les deux installations.
 
 Les fonctions qui demandent un privilège sont **désactivées par défaut**, sauf la [mise à jour de MonoOps](#mettre-à-jour), limitée à la dernière release signée. Chacune s'active séparément : une règle polkit qui n'autorise qu'elle, et le plus souvent un réglage de `manager.yaml`.
 
@@ -570,7 +575,7 @@ En cas d'appareil perdu, voir [Récupérer un accès](#récupérer-un-accès).
 
 <br>
 
-Dans les Paramètres, carte « Jetons d'API », chaque compte crée des jetons pour ses scripts ou tableaux de bord : nom, portées en lecture (métriques, conteneurs, événements, services, sauvegardes), portées d'action pour les opérateurs et administrateurs (services de la liste blanche, conteneurs) et validité de 1 à 365 jours. Le jeton (`mop_…`) s'affiche une seule fois.
+Dans les Paramètres, carte « Jetons d'API », chaque compte crée des jetons pour ses scripts ou tableaux de bord : nom, portées en lecture (métriques, conteneurs, événements, services, sauvegardes, sécurité), portées d'action pour les opérateurs et administrateurs (services de la liste blanche, conteneurs) et validité de 1 à 365 jours. Le jeton (`mop_…`) s'affiche une seule fois.
 
 ```bash
 curl -H "Authorization: Bearer mop_…" https://monoops.lan:8080/api/v1/dashboard
@@ -623,7 +628,7 @@ La configuration est lue dans `manager.yaml` ([deployments/config/manager.yaml](
 | `MONOOPS_WEB_ROOT` | Répertoire `dist` servi par le Manager |
 | `MONOOPS_HOST_ROOT` | Racine de la machine surveillée (défaut `/`). L'image Docker la fixe à `/host` ; toute autre valeur que `/` signale une installation en conteneur |
 | `MONOOPS_DOCKER_PROXY_LISTEN` | Socket créé par le proxy lui-même, pour l'image Docker. Vide (défaut) : celui que systemd lui ouvre |
-| `MONOOPS_SECRETS_KEY_FILE` | Fichier de la clé du coffre de secrets (32 octets en base64). Vide : la clé importée par systemd, `$CREDENTIALS_DIRECTORY/monoops-secrets-key`. Absente ou invalide : double authentification indisponible, le reste fonctionne |
+| `MONOOPS_SECRETS_KEY_FILE` | Fichier de la clé du coffre de secrets (32 octets en base64). Vide : la clé importée par systemd, `$CREDENTIALS_DIRECTORY/monoops-secrets-key`. Absente ou invalide : double authentification et sources de sécurité indisponibles, le reste fonctionne |
 | `MONOOPS_WEBAUTHN_RP_ID` | Nom de domaine de l'interface pour les passkeys et clés FIDO2 (par exemple `monoops.example`) ; pas une adresse IP. Vide (défaut) : WebAuthn désactivé |
 | `MONOOPS_WEBAUTHN_ORIGINS` | Adresses exactes de l'interface, séparées par des espaces (par exemple `https://monoops.example:8080`) : HTTPS, dans le domaine de `MONOOPS_WEBAUTHN_RP_ID` (ou `http://localhost:…`). Obligatoire avec lui |
 | `MONOOPS_WEBAUTHN_RP_NAME` | Nom montré par le navigateur à l'enregistrement d'une clé (défaut `MonoOps`) |
@@ -709,7 +714,7 @@ sudo systemctl start monoops
 
 ### Limites connues
 
-- Une seule machine supervisée : celle du Manager. Pas d'agent distant.
+- Une seule machine supervisée : celle du Manager. Pas d'agent distant. Seuls les événements de sécurité peuvent venir d'un CrowdSec installé ailleurs.
 - Historiques limités à 2 000 points par requête ; l'interface choisit le pas selon la période.
 - Les mesures brutes ne sont gardées que 24 h ; au-delà, l'historique a une résolution de 5 minutes.
 - SQLite n'accepte qu'un écrivain à la fois : le Manager sérialise ses accès sur une connexion unique, ce qui convient à une seule machine.
@@ -808,6 +813,7 @@ Les machines installées refusent une release non signée : le workflow signe `S
 |---|---|
 | [Spécification produit](docs/PRODUCT_SPEC.md) | Périmètre, décisions, état |
 | [Modules d'administration](docs/SPEC_ADMINISTRATION.md) | Comptes, journaux, services, alertes, sauvegardes, vulnérabilités, décisions |
+| [Module Sécurité](docs/SECURITY_MODULE.md) | Connecter CrowdSec, lire les nombres, dépannage, compatibilité |
 | [Architecture](docs/ARCHITECTURE.md) | Couches, collecte, planification |
 | [Contrats API](docs/API_CONTRACTS.md) | Routes, DTO, codes d'erreur exacts |
 | [Modèle de données](docs/DATA_MODEL.md) | Tables SQLite, migrations |

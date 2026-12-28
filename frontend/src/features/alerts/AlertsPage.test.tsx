@@ -26,8 +26,10 @@ import {
   type NotificationChannel,
   type Silence,
 } from '../../lib/api/notifications'
+import { listSecuritySources } from '../../lib/api/securityModule'
 import { getLastUnitAction, listUnits, requestUnitAction } from '../../lib/api/services'
 import { RefreshProvider } from '../../lib/refresh'
+import { securitySource } from '../../test/security'
 import { AlertsPage } from './AlertsPage'
 
 vi.mock('../../lib/api/alerts', () => ({
@@ -41,6 +43,8 @@ vi.mock('../../lib/api/alerts', () => ({
 }))
 
 vi.mock('../../lib/api/monitoring', () => ({ listContainers: vi.fn() }))
+
+vi.mock('../../lib/api/securityModule', () => ({ listSecuritySources: vi.fn() }))
 
 vi.mock('../../lib/api/services', () => ({
   listUnits: vi.fn(),
@@ -83,6 +87,8 @@ const target = {
   containerName: null,
   unit: null,
   collector: null,
+  sourceId: null,
+  sourceName: null,
 }
 
 function alert(overrides: Partial<Alert>): Alert {
@@ -246,6 +252,12 @@ describe('AlertsPage', () => {
     )
     vi.mocked(listAlertRules).mockResolvedValue({ rules, catalog })
     vi.mocked(listContainers).mockResolvedValue([])
+    vi.mocked(listSecuritySources).mockResolvedValue({
+      sources: [securitySource()],
+      secretsAvailable: true,
+      retentionDays: 30,
+      maxEvents: 50_000,
+    })
     vi.mocked(listSilences).mockResolvedValue(silences)
     vi.mocked(listChannels).mockResolvedValue({ channels, secretsAvailable: true })
   })
@@ -497,6 +509,27 @@ describe('AlertsPage', () => {
       severity: 'warning',
       enabled: true,
       params: { vulnSeverity: 'high', fixableOnly: true, forSeconds: 0 },
+    })
+  })
+
+  it('lets an administrator watch the number of security events of a source', async () => {
+    session.role = 'admin'
+    vi.mocked(createAlertRule).mockResolvedValue(rules[1])
+    const user = userEvent.setup()
+    renderPage()
+    await user.click(await screen.findByRole('button', { name: 'Règles' }))
+    await user.click(await screen.findByRole('button', { name: 'Nouvelle règle' }))
+    await user.type(screen.getByLabelText('Nom'), 'Force brute')
+    await user.selectOptions(screen.getByLabelText('Type'), 'security_events')
+    await user.selectOptions(screen.getByLabelText('Source de sécurité'), 'LAPI locale')
+    await user.type(screen.getByLabelText(/^Contenant/), 'ssh')
+    // The number of events within a window already says how long.
+    expect(screen.queryByLabelText(/^Durée/)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /Créer|Enregistrer|Ajouter/ }))
+    await waitFor(() => expect(createAlertRule).toHaveBeenCalled())
+    expect(vi.mocked(createAlertRule).mock.calls[0][0]).toMatchObject({
+      type: 'security_events',
+      params: { sourceId: 's1', match: 'ssh', minEvents: 20, windowMinutes: 15, forSeconds: 0 },
     })
   })
 })

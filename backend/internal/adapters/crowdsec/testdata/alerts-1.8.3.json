@@ -1,0 +1,1749 @@
+[
+ {
+  "capacity": 0,
+  "created_at": "2026-12-27T18:10:20Z",
+  "decisions": [
+   {
+    "duration": "4m59s",
+    "id": 5,
+    "origin": "cscli",
+    "scenario": "test manuel",
+    "scope": "Ip",
+    "simulated": false,
+    "type": "ban",
+    "value": "198.51.100.7"
+   }
+  ],
+  "events": null,
+  "events_count": 1,
+  "id": 5,
+  "kind": "cscli",
+  "labels": null,
+  "leakspeed": "0",
+  "machine_id": "localhost",
+  "message": "test manuel",
+  "remediation": true,
+  "scenario": "test manuel",
+  "scenario_hash": "",
+  "scenario_version": "",
+  "simulated": false,
+  "source": {
+   "ip": "198.51.100.7",
+   "scope": "Ip",
+   "value": "198.51.100.7"
+  },
+  "start_at": "2026-12-27T18:10:20Z",
+  "stop_at": "2026-12-27T18:10:20Z",
+  "uuid": "3d78bb3d-37b7-4f6c-abfc-9883c98ba91e"
+ },
+ {
+  "capacity": 10,
+  "created_at": "2026-12-27T18:10:01Z",
+  "decisions": [
+   {
+    "duration": "3h59m40s",
+    "id": 4,
+    "origin": "crowdsec",
+    "scenario": "crowdsecurity/ssh-slow-bf_user-enum",
+    "scope": "Ip",
+    "simulated": false,
+    "type": "ban",
+    "value": "203.0.113.45"
+   }
+  ],
+  "events": [
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin1"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin2"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin3"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin4"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin5"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin6"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin7"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin8"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin9"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin10"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin11"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   }
+  ],
+  "events_count": 11,
+  "id": 4,
+  "kind": "crowdsec",
+  "labels": null,
+  "leakspeed": "1m0s",
+  "machine_id": "localhost",
+  "message": "Ip 203.0.113.45 performed 'crowdsecurity/ssh-slow-bf_user-enum' (11 events over 67.253502ms) at 2026-12-27 18:10:00.890524145 +0000 UTC",
+  "meta": [
+   {
+    "key": "target_user",
+    "value": "[\"admin1\",\"admin2\",\"admin3\",\"admin4\",\"admin5\",\"admin6\",\"admin7\",\"admin8\",\"admin9\",\"admin10\",\"admin11\"]"
+   }
+  ],
+  "remediation": true,
+  "scenario": "crowdsecurity/ssh-slow-bf_user-enum",
+  "scenario_hash": "892f9a153c4dafb5392ba40d70616e88896571be8f4cc00996e7f5e8277c869e",
+  "scenario_version": "0.4",
+  "simulated": false,
+  "source": {
+   "as_number": "0",
+   "ip": "203.0.113.45",
+   "scope": "Ip",
+   "value": "203.0.113.45"
+  },
+  "start_at": "2026-12-27T18:10:00Z",
+  "stop_at": "2026-12-27T18:10:00Z",
+  "uuid": "3157b051-0cbc-4c62-a5e4-0fc3568e4937"
+ },
+ {
+  "capacity": 10,
+  "created_at": "2026-12-27T18:10:01Z",
+  "decisions": [
+   {
+    "duration": "3h59m40s",
+    "id": 3,
+    "origin": "crowdsec",
+    "scenario": "crowdsecurity/ssh-slow-bf",
+    "scope": "Ip",
+    "simulated": false,
+    "type": "ban",
+    "value": "203.0.113.45"
+   }
+  ],
+  "events": [
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin1"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin2"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin3"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin4"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin5"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin6"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin7"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin8"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin9"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin10"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin11"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   }
+  ],
+  "events_count": 11,
+  "id": 3,
+  "kind": "crowdsec",
+  "labels": null,
+  "leakspeed": "1m0s",
+  "machine_id": "localhost",
+  "message": "Ip 203.0.113.45 performed 'crowdsecurity/ssh-slow-bf' (11 events over 67.24904ms) at 2026-12-27 18:10:00.890492102 +0000 UTC",
+  "meta": [
+   {
+    "key": "target_user",
+    "value": "[\"admin1\",\"admin2\",\"admin3\",\"admin4\",\"admin5\",\"admin6\",\"admin7\",\"admin8\",\"admin9\",\"admin10\",\"admin11\"]"
+   }
+  ],
+  "remediation": true,
+  "scenario": "crowdsecurity/ssh-slow-bf",
+  "scenario_hash": "892f9a153c4dafb5392ba40d70616e88896571be8f4cc00996e7f5e8277c869e",
+  "scenario_version": "0.4",
+  "simulated": false,
+  "source": {
+   "as_number": "0",
+   "ip": "203.0.113.45",
+   "scope": "Ip",
+   "value": "203.0.113.45"
+  },
+  "start_at": "2026-12-27T18:10:00Z",
+  "stop_at": "2026-12-27T18:10:00Z",
+  "uuid": "e6835601-9384-41f1-976f-2a1f90da240f"
+ },
+ {
+  "capacity": 5,
+  "created_at": "2026-12-27T18:10:01Z",
+  "decisions": [
+   {
+    "duration": "3h59m40s",
+    "id": 2,
+    "origin": "crowdsec",
+    "scenario": "crowdsecurity/ssh-bf",
+    "scope": "Ip",
+    "simulated": false,
+    "type": "ban",
+    "value": "203.0.113.45"
+   }
+  ],
+  "events": [
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin1"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin2"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin3"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin4"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin5"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin6"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   }
+  ],
+  "events_count": 6,
+  "id": 2,
+  "kind": "crowdsec",
+  "labels": null,
+  "leakspeed": "10s",
+  "machine_id": "localhost",
+  "message": "Ip 203.0.113.45 performed 'crowdsecurity/ssh-bf' (6 events over 32.697312ms) at 2026-12-27 18:10:00.856019955 +0000 UTC",
+  "meta": [
+   {
+    "key": "target_user",
+    "value": "[\"admin1\",\"admin2\",\"admin3\",\"admin4\",\"admin5\",\"admin6\"]"
+   }
+  ],
+  "remediation": true,
+  "scenario": "crowdsecurity/ssh-bf",
+  "scenario_hash": "242f36684d66bbae3044e576b7cfffef62d5323465f3f74f87923167c6d93356",
+  "scenario_version": "0.3",
+  "simulated": false,
+  "source": {
+   "as_number": "0",
+   "ip": "203.0.113.45",
+   "scope": "Ip",
+   "value": "203.0.113.45"
+  },
+  "start_at": "2026-12-27T18:10:00Z",
+  "stop_at": "2026-12-27T18:10:00Z",
+  "uuid": "c08ba8ae-43c2-400e-8d33-6efe334afd9d"
+ },
+ {
+  "capacity": 5,
+  "created_at": "2026-12-27T18:10:01Z",
+  "decisions": [
+   {
+    "duration": "3h59m40s",
+    "id": 1,
+    "origin": "crowdsec",
+    "scenario": "crowdsecurity/ssh-bf_user-enum",
+    "scope": "Ip",
+    "simulated": false,
+    "type": "ban",
+    "value": "203.0.113.45"
+   }
+  ],
+  "events": [
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin1"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin2"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin3"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin4"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin5"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   },
+   {
+    "meta": [
+     {
+      "key": "ASNNumber",
+      "value": "0"
+     },
+     {
+      "key": "IsInEU",
+      "value": "false"
+     },
+     {
+      "key": "datasource_path",
+      "value": "/lab/auth.log"
+     },
+     {
+      "key": "datasource_type",
+      "value": "file"
+     },
+     {
+      "key": "log_type",
+      "value": "ssh_failed-auth"
+     },
+     {
+      "key": "machine",
+      "value": "lab"
+     },
+     {
+      "key": "service",
+      "value": "ssh"
+     },
+     {
+      "key": "source_ip",
+      "value": "203.0.113.45"
+     },
+     {
+      "key": "target_user",
+      "value": "admin6"
+     },
+     {
+      "key": "timestamp",
+      "value": "2026-12-27T18:10:00Z"
+     }
+    ],
+    "timestamp": "2026-12-27 18:10:00 +0000 UTC"
+   }
+  ],
+  "events_count": 6,
+  "id": 1,
+  "kind": "crowdsec",
+  "labels": null,
+  "leakspeed": "10s",
+  "machine_id": "localhost",
+  "message": "Ip 203.0.113.45 performed 'crowdsecurity/ssh-bf_user-enum' (6 events over 32.561734ms) at 2026-12-27 18:10:00.855901979 +0000 UTC",
+  "meta": [
+   {
+    "key": "target_user",
+    "value": "[\"admin1\",\"admin2\",\"admin3\",\"admin4\",\"admin5\",\"admin6\"]"
+   }
+  ],
+  "remediation": true,
+  "scenario": "crowdsecurity/ssh-bf_user-enum",
+  "scenario_hash": "242f36684d66bbae3044e576b7cfffef62d5323465f3f74f87923167c6d93356",
+  "scenario_version": "0.3",
+  "simulated": false,
+  "source": {
+   "as_number": "0",
+   "ip": "203.0.113.45",
+   "scope": "Ip",
+   "value": "203.0.113.45"
+  },
+  "start_at": "2026-12-27T18:10:00Z",
+  "stop_at": "2026-12-27T18:10:00Z",
+  "uuid": "ebd0647a-f862-4c92-88a7-7ad527c81048"
+ }
+]

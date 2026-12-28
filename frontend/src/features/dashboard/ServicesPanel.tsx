@@ -4,7 +4,7 @@ import { LoadingState } from '../../components/ui/LoadingState'
 import { Panel } from '../../components/ui/Panel'
 import { StateBar } from '../../components/ui/StateBar'
 import { StatusDot } from '../../components/ui/StatusDot'
-import { PanelLink } from './PanelLink'
+import { PanelLink } from '../../components/ui/PanelLink'
 import { useServicesPanel } from './useServicesPanel'
 
 export function ServicesPanel({ className }: { className?: string }) {

@@ -20,6 +20,8 @@ const (
 	FieldMetricsRetentionDays = "metrics_retention_days"
 	// FieldVulnerabilityScanIntervalHours holds the string denoting the vulnerability_scan_interval_hours field in the database.
 	FieldVulnerabilityScanIntervalHours = "vulnerability_scan_interval_hours"
+	// FieldSecurityRetentionDays holds the string denoting the security_retention_days field in the database.
+	FieldSecurityRetentionDays = "security_retention_days"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
 	FieldUpdatedAt = "updated_at"
 	// Table holds the table name of the appsetting in the database.
@@ -32,6 +34,7 @@ var Columns = []string{
 	FieldSingletonKey,
 	FieldMetricsRetentionDays,
 	FieldVulnerabilityScanIntervalHours,
+	FieldSecurityRetentionDays,
 	FieldUpdatedAt,
 }
 
@@ -77,6 +80,11 @@ func ByMetricsRetentionDays(opts ...sql.OrderTermOption) OrderOption {
 // ByVulnerabilityScanIntervalHours orders the results by the vulnerability_scan_interval_hours field.
 func ByVulnerabilityScanIntervalHours(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldVulnerabilityScanIntervalHours, opts...).ToFunc()
+}
+
+// BySecurityRetentionDays orders the results by the security_retention_days field.
+func BySecurityRetentionDays(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSecurityRetentionDays, opts...).ToFunc()
 }
 
 // ByUpdatedAt orders the results by the updated_at field.

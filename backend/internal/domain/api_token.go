@@ -49,6 +49,9 @@ const (
 	ScopeEventsRead     APITokenScope = "events:read"
 	ScopeServicesRead   APITokenScope = "services:read"
 	ScopeBackupsRead    APITokenScope = "backups:read"
+	// ScopeSecurityRead reads the security events and decisions, not the
+	// addresses of the sources nor the security policy.
+	ScopeSecurityRead APITokenScope = "security:read"
 	// ScopeServicesOperate starts, stops, restarts or reloads a unit of
 	// the allow list.
 	ScopeServicesOperate APITokenScope = "services:operate"
@@ -59,7 +62,7 @@ const (
 // APITokenScopes lists the scopes in the order shown by the interface.
 var APITokenScopes = []APITokenScope{
 	ScopeMetricsRead, ScopeContainersRead, ScopeEventsRead, ScopeServicesRead, ScopeBackupsRead,
-	ScopeServicesOperate, ScopeContainersOperate,
+	ScopeSecurityRead, ScopeServicesOperate, ScopeContainersOperate,
 }
 
 // Permission returns the permission an action scope needs, checked when

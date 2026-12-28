@@ -13,6 +13,7 @@ import (
 	argon2adapter "monoops/backend/internal/adapters/argon2"
 	"monoops/backend/internal/adapters/backupunit"
 	"monoops/backend/internal/adapters/crontab"
+	"monoops/backend/internal/adapters/crowdsec"
 	"monoops/backend/internal/adapters/dockerengine"
 	"monoops/backend/internal/adapters/githubrelease"
 	"monoops/backend/internal/adapters/journalctl"
@@ -187,12 +188,27 @@ func main() {
 	// The alert engine evaluates the data stored by the collections: it
 	// needs the database.
 	var alertUsecase *usecase.AlertUsecase
+	var securitySourceUsecase *usecase.SecuritySourceUsecase
+	var securityEventUsecase *usecase.SecurityEventUsecase
+	var securityDone chan struct{}
 	var notificationUsecase *usecase.NotificationUsecase
 	var alertsDone, notificationsDone chan struct{}
 	var notifier *notify.Notifier
 	if database != nil {
 		alertRepository := sqlite.NewAlertRepository(database.Client())
 		notificationRepository := sqlite.NewNotificationRepository(database.Client())
+		// Security sources: read-only connections to the tools configured by
+		// an administrator; without one, nothing is contacted.
+		sourceRepository := sqlite.NewSecuritySourceRepository(database.Client())
+		securityEventStore := sqlite.NewSecurityEventStore(database)
+		securityEventUsecase = usecase.NewSecurityEventUsecase(sourceRepository, securityEventStore)
+		securitySourceUsecase = usecase.NewSecuritySourceUsecase(sourceRepository, securityEventStore, crowdsec.New(), secretBox,
+			sqlite.NewAuditRepository(database.Client()), logger)
+		securityDone = make(chan struct{})
+		go func() {
+			defer close(securityDone)
+			securitySourceUsecase.Run(schedulerCtx)
+		}()
 		notifier = notify.New()
 		notificationUsecase = usecase.NewNotificationUsecase(notificationRepository, alertRepository, secretBox, notifier,
 			sqlite.NewAuditRepository(database.Client()), monitoringUsecase, logger)
@@ -200,6 +216,7 @@ func main() {
 			Metrics: monitoringRepository, Collectors: monitoringUsecase, Units: serviceUsecase, Retention: monitoringUsecase,
 			Vulnerabilities: sqlite.NewVulnerabilityRepository(database.Client()),
 			Backups:         sqlite.NewBackupRepository(database.Client()),
+			Security:        securityEventUsecase,
 		}, logger).WithNotifications(notificationUsecase, notificationRepository)
 		alertsDone = make(chan struct{})
 		go func() {
@@ -331,6 +348,7 @@ func main() {
 		Notifications: notificationUsecase, Vulnerabilities: vulnerabilityUsecase, Backups: backupUsecase,
 		Cron: cronUsecase, Tokens: apiTokenUsecase, Containers: containerUsecase,
 		SystemPreferences: systemPreferencesUsecase, Maintenance: maintenanceUsecase, Updates: updateUsecase,
+		SecuritySources: securitySourceUsecase, SecurityEvents: securityEventUsecase,
 		InContainer: config.InContainer(),
 	}, config.SessionSecure, config.WebRoot)
 
@@ -380,6 +398,14 @@ func main() {
 		case <-alertsDone:
 		case <-time.After(10 * time.Second):
 			logger.Error("alert evaluation did not stop before deadline")
+		}
+	}
+	if securityDone != nil {
+		// A request in progress ends with its context.
+		select {
+		case <-securityDone:
+		case <-time.After(10 * time.Second):
+			logger.Error("security sources did not stop before deadline")
 		}
 	}
 	if notificationsDone != nil {

@@ -35,6 +35,12 @@ var tokenScopes = []struct {
 	{"/api/v1/backups/summary", domain.ScopeBackupsRead},
 	{"/api/v1/backups/runs", domain.ScopeBackupsRead},
 	{"/api/v1/backups/snapshots", domain.ScopeBackupsRead},
+	// Not "/api/v1/security", which would open the security policy.
+	{"/api/v1/security/overview", domain.ScopeSecurityRead},
+	{"/api/v1/security/crowdsec", domain.ScopeSecurityRead},
+	{"/api/v1/security/events", domain.ScopeSecurityRead},
+	{"/api/v1/security/decisions", domain.ScopeSecurityRead},
+	{"/api/v1/security/sources", domain.ScopeSecurityRead},
 }
 
 // tokenScopeFor returns the scope that opens a path to a token. The log of

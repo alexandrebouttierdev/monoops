@@ -69,6 +69,11 @@ type Services struct {
 	// Updates follows the releases of MonoOps and installs them through the
 	// privileged unit; nil (no database, hence no audit) answers 503.
 	Updates *usecase.UpdateUsecase
+	// SecuritySources manages the security sources and SecurityEvents reads
+	// what they reported; nil (no database) answers 503. Security, above, is
+	// the login policy.
+	SecuritySources *usecase.SecuritySourceUsecase
+	SecurityEvents  *usecase.SecurityEventUsecase
 	// Cron reads the scheduled tasks; nil answers 503.
 	Cron *usecase.CronUsecase
 	// Tokens manages and authenticates the API tokens; nil (no database)
@@ -96,6 +101,7 @@ func NewRouter(logger *zap.Logger, services Services, sessionSecure bool, webRoo
 	systemPreferences := services.SystemPreferences
 	maintenance := services.Maintenance
 	updates := services.Updates
+	securitySources, securityEvents := services.SecuritySources, services.SecurityEvents
 	tokens := services.Tokens
 	if units == nil {
 		// Never run: its inventory stays pending and its detail unavailable.
@@ -190,6 +196,24 @@ func NewRouter(logger *zap.Logger, services Services, sessionSecure bool, webRoo
 						policy.Use(requirePermission(deny, domain.PermManageUsers))
 						policy.Get("/", securityPolicyHandler(security))
 						policy.Put("/", updateSecurityPolicyHandler(security))
+					})
+					active.Group(func(module chi.Router) {
+						module.Use(requireSecurityModule(securitySources, securityEvents))
+						module.Get("/security/overview", securityOverviewHandler(securityEvents))
+						module.Get("/security/crowdsec", crowdSecHandler(securityEvents))
+						module.Get("/security/events", listSecurityEventsHandler(securityEvents))
+						module.Get("/security/events/{eventID}", securityEventHandler(securityEvents))
+						module.Get("/security/decisions", listSecurityDecisionsHandler(securityEvents))
+						module.Get("/security/sources", listSecuritySourcesHandler(securitySources))
+						module.Group(func(manage chi.Router) {
+							manage.Use(requirePermission(deny, domain.PermManageSecurity))
+							manage.Post("/security/sources", createSecuritySourceHandler(securitySources))
+							manage.Post("/security/sources/test", testSecuritySourceHandler(securitySources, false))
+							manage.Put("/security/sources/{sourceID}", updateSecuritySourceHandler(securitySources))
+							manage.Delete("/security/sources/{sourceID}", deleteSecuritySourceHandler(securitySources))
+							manage.Post("/security/sources/{sourceID}/test", testSecuritySourceHandler(securitySources, true))
+							manage.Put("/security/retention", updateSecurityRetentionHandler(securitySources))
+						})
 					})
 					active.Route("/audit", func(log chi.Router) {
 						log.Use(requirePermission(deny, domain.PermViewAudit))

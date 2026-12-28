@@ -55,6 +55,20 @@ func (_c *AppSettingCreate) SetNillableVulnerabilityScanIntervalHours(v *int) *A
 	return _c
 }
 
+// SetSecurityRetentionDays sets the "security_retention_days" field.
+func (_c *AppSettingCreate) SetSecurityRetentionDays(v int) *AppSettingCreate {
+	_c.mutation.SetSecurityRetentionDays(v)
+	return _c
+}
+
+// SetNillableSecurityRetentionDays sets the "security_retention_days" field if the given value is not nil.
+func (_c *AppSettingCreate) SetNillableSecurityRetentionDays(v *int) *AppSettingCreate {
+	if v != nil {
+		_c.SetSecurityRetentionDays(*v)
+	}
+	return _c
+}
+
 // SetUpdatedAt sets the "updated_at" field.
 func (_c *AppSettingCreate) SetUpdatedAt(v time.Time) *AppSettingCreate {
 	_c.mutation.SetUpdatedAt(v)
@@ -187,6 +201,10 @@ func (_c *AppSettingCreate) createSpec() (*AppSetting, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.VulnerabilityScanIntervalHours(); ok {
 		_spec.SetField(appsetting.FieldVulnerabilityScanIntervalHours, field.TypeInt, value)
 		_node.VulnerabilityScanIntervalHours = &value
+	}
+	if value, ok := _c.mutation.SecurityRetentionDays(); ok {
+		_spec.SetField(appsetting.FieldSecurityRetentionDays, field.TypeInt, value)
+		_node.SecurityRetentionDays = &value
 	}
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(appsetting.FieldUpdatedAt, field.TypeTime, value)

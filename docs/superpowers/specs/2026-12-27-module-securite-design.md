@@ -1,6 +1,6 @@
 # Module Sécurité (CrowdSec et Suricata) : audit et architecture
 
-27 décembre 2026. **Proposition à valider : aucun code n'est écrit.** Le § 2 liste ce qui demande une décision du propriétaire, car cela modifie des règles écrites du projet.
+27 décembre 2026. Validée par le propriétaire le même jour, décisions du § 2 comprises. Lot 1 (Docker) et lot 2 (socle et CrowdSec) réalisés ; lots 3 à 5 à faire. Ce qui a changé pendant la réalisation est signalé par « Réalisé ».
 
 ## 1. Audit
 
@@ -115,6 +115,8 @@ Vector, Fluent Bit --POST /security/ingest------+   valide, normalise,     +-> s
 
 - `POST /v1/watchers/login`, puis `GET /v1/alerts`. Session d'une heure renouvelée avant son terme. En mode bouncer : `GET /v1/decisions` seulement. Une réponse 401 provoque une seule reconnexion.
 - Toutes les 60 s par défaut (30 s à 1 h). La fenêtre recouvre la précédente de 5 min, les doublons sont écartés.
+  **Réalisé autrement** : `since` filtre sur la date de *début* de l'activité ; une attaque lente, commencée avant la fenêtre, n'aurait jamais été lue. MonoOps lit donc les dernières alertes *créées* (100, puis 1 000 et 5 000 tant qu'aucune n'est connue) et écarte les doublons.
+- **Réalisé en plus** : une seule source par LAPI. L'essai réel a montré que deux sources sur le même CrowdSec comptaient chaque décision deux fois.
 - Les décisions actives sont relues en entier à chaque cycle : `has_active_decision=true` en mode machine, `/v1/decisions` en mode bouncer. Une décision disparue avant son terme est notée « levée », sinon « expirée ».
 - « Tester » vérifie séparément l'adresse, le certificat, l'authentification et la lecture, et nomme l'étape en échec.
 
@@ -142,7 +144,7 @@ Vector, Fluent Bit --POST /security/ingest------+   valide, normalise,     +-> s
 |---|---|
 | `security_sources` | Type, nom, réglages, secrets scellés, position de lecture, dernier succès, dernière erreur |
 | `security_events` | Événement normalisé : source, type, catégorie, sévérité, titre, IP et ports, protocole, signature ou scénario, action, date de l'événement, date de réception, JSON d'origine (16 Kio au plus, sans charge utile) |
-| `security_event_counts` | Nombre d'événements par tranche de 5 min, source, type et sévérité, pour les courbes |
+| `security_event_counts` | Nombre d'événements par tranche de 5 min, source et sévérité, pour les courbes |
 | `security_decisions` | Décisions CrowdSec : type, portée, valeur, origine, scénario, début, terme, fin constatée |
 
 Dédoublonnage par index unique sur la source et une clé : identifiant et date de l'alerte pour CrowdSec, empreinte SHA-256 de la ligne pour Suricata. Une valeur absente reste nulle.

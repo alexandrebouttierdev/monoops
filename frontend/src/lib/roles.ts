@@ -68,6 +68,11 @@ export function canManageSystem(role: Role | undefined): boolean {
   return role === 'admin'
 }
 
+/** Add, change and test the security sources: administrators. */
+export function canManageSecurity(role: Role | undefined): boolean {
+  return role === 'admin'
+}
+
 /** Check for a release and install it from the interface: administrators. */
 export function canManageUpdates(role: Role | undefined): boolean {
   return role === 'admin'

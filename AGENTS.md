@@ -16,10 +16,11 @@ Lire `README.md` et tous les fichiers de `docs/` avant toute modification struct
 | `docs/CODE_RULES.md` | **Règles d'écriture du code** : Go, React/TypeScript, dépendances et audits de sécurité, sécurité du code, Git |
 | `DESIGN.md` | Système de design : jetons, composants, états, accessibilité |
 | `docs/SPEC_ADMINISTRATION.md` | Modules d'administration v3 (livrés) |
+| `docs/SECURITY_MODULE.md` | Module Sécurité : guide, sources, compatibilité |
 
 ## Périmètre
 
-- MonoOps supervise une seule machine Linux, celle du Manager. Pas d'hôte distant, d'Agent de collecte, de multi-agent ni de synchronisation entre machines.
+- MonoOps supervise une seule machine Linux, celle du Manager. Pas d'hôte distant, d'Agent de collecte, de multi-agent ni de synchronisation entre machines. Seule exception (décision D-16) : le module Sécurité lit des événements de sécurité chez un outil configuré par un administrateur, même sur un autre équipement, en lecture seule.
 - **Interdits absolus** : aucun terminal, shell ni SSH dans l'application (ni console web, ni `exec` de conteneur) ; les utilisateurs sont uniquement ceux de MonoOps (aucun compte Linux, PAM, sudo ni SSH de la machine) ; aucune exécution de code fourni par l'utilisateur.
 - Les applications PaaS / GitOps restent gérées par Coolify : ne pas les implémenter.
 - Ne pas inventer de fonctionnalité hors spécification. Une maquette de `maquette/` n'est pas une spécification.

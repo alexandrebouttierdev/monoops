@@ -117,6 +117,8 @@ Un mouvement accompagne un changement de valeur ou une action. Rien ne tourne ni
 | `ui/Sparkline` | Tendance sans axe | À côté d'une valeur écrite, jamais seule |
 | `ui/SegmentedTabs` | Période, filtre | Cinq choix au plus |
 | `ui/Select` | Liste | `compact` dans les en-têtes |
+| `ui/LinkButton` | Lien vers une page, à l'aspect d'un bouton | Partage `buttonClass` avec `ui/Button` ; un bouton agit, un lien change de page |
+| `ui/PanelLink` | Lien d'un panneau vers la page qui le détaille | Dans l'en-tête du panneau, avec un chevron |
 | `charts/MonitoringChart` | Courbe avec ses chiffres et ses états | Reçoit une option ECharts préparée par un hook |
 | `ui/ErrorState`, `ui/LoadingState`, `ui/EmptyState` | États d'une zone | Voir § 8 |
 | `layout/AppSidebar`, `layout/TopBar`, `layout/ProfileMenu` | Habillage | Liens et droits dans `layout/navigation.ts` |

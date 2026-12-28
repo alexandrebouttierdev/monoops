@@ -1,4 +1,5 @@
 import { requestJSON } from './client'
+import type { SecuritySeverity } from './securityModule'
 import type { VulnSeverity } from './vulnerabilities'
 
 /** Alerts and alert rules (API_CONTRACTS.md § 4.8). */
@@ -12,6 +13,8 @@ export type AlertRuleType =
   | 'collector'
   | 'vulnerabilities'
   | 'backup'
+  | 'security_source'
+  | 'security_events'
 export type AlertOperator = '>' | '>=' | '<' | '<='
 export type AlertResolution =
   | 'condition_cleared'
@@ -22,13 +25,24 @@ export type AlertResolution =
   | 'rule_changed'
 
 export type AlertTarget = {
-  kind: 'host' | 'container' | 'unit' | 'collector' | 'vulnerabilities' | 'backup'
+  kind:
+    | 'host'
+    | 'container'
+    | 'unit'
+    | 'collector'
+    | 'vulnerabilities'
+    | 'backup'
+    | 'security_source'
+    | 'security_events'
   metric: string | null
   labels: Record<string, string>
   containerId: string | null
   containerName: string | null
   unit: string | null
   collector: string | null
+  /** Security source of the alert; null when the rule covers every source. */
+  sourceId: string | null
+  sourceName: string | null
 }
 
 export type Alert = {
@@ -75,6 +89,13 @@ export type AlertRuleParams = {
   fixableOnly?: boolean
   /** backup rule: age of the last successful backup that fires it, 1 to 720 hours. */
   maxAgeHours?: number
+  /** Security rules: one source, or every source when absent. */
+  sourceId?: string
+  /** security_events rule: matching events within the window that fire it. */
+  securitySeverity?: SecuritySeverity
+  match?: string
+  minEvents?: number
+  windowMinutes?: number
   forSeconds: number
 }
 

@@ -1,5 +1,5 @@
 import { formatCount } from '../../lib/format'
-import { PanelLink } from './PanelLink'
+import { PanelLink } from '../../components/ui/PanelLink'
 import { useInterfacesSummary } from './useInterfacesSummary'
 
 export function InterfacesSummary() {

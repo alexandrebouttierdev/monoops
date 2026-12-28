@@ -11,6 +11,7 @@ import type {
   AlertState,
 } from './api/alerts'
 import { formatDecimal, formatMetricValue } from './format'
+import { plural, ruleSeverityOptions, sourceProblem } from './securityModule'
 import { vulnSeverityLabel } from './vulnerabilities'
 import { parseDecimal, type AlertRuleValues } from '../schemas/alertRule'
 
@@ -62,6 +63,8 @@ const ruleTypeLabels: Record<AlertRuleType, string> = {
   collector: 'Collecteur indisponible',
   vulnerabilities: 'Vulnérabilités des paquets',
   backup: 'Sauvegarde en retard ou en échec',
+  security_source: 'Source de sécurité injoignable',
+  security_events: 'Nombre d’événements de sécurité',
 }
 
 export const ruleTypeOptions: ReadonlyArray<{ value: AlertRuleType; label: string }> = (
@@ -209,6 +212,17 @@ export function describeRule(rule: Pick<AlertRule, 'type' | 'params'>): string {
     }
     case 'backup':
       return `Aucune sauvegarde réussie depuis ${p.maxAgeHours ?? 26} h, ou la dernière a échoué`
+    case 'security_source':
+      return `${p.sourceId ? 'La source choisie' : 'Une source de sécurité'} est en erreur${during}`
+    case 'security_events': {
+      const severity = ruleSeverityOptions.find((option) => option.value === p.securitySeverity)
+      const filters = [
+        p.securitySeverity && severity ? `sévérité ${severity.label.toLowerCase()}` : null,
+        p.match ? `contenant « ${p.match} »` : null,
+        p.sourceId ? 'une seule source' : null,
+      ].filter(Boolean)
+      return `${plural(p.minEvents ?? 0, 'événement')} ou plus en ${formatAlertDuration((p.windowMinutes ?? 0) * 60)}${filters.length > 0 ? ` (${filters.join(', ')})` : ''}`
+    }
   }
 }
 
@@ -233,6 +247,10 @@ export function describeTarget(alert: Alert): string {
       return 'Paquets de la machine'
     case 'backup':
       return 'Sauvegardes'
+    case 'security_source':
+      return target.sourceName ?? 'Source supprimée'
+    case 'security_events':
+      return target.sourceName ?? 'Toutes les sources de sécurité'
   }
 }
 
@@ -245,6 +263,9 @@ export function alertValueText(alert: Alert): string {
     if (alert.value !== null)
       return `Dernier succès il y a ${formatDecimal(alert.value)} h (seuil ${alert.threshold ?? '—'} h)`
   }
+  if (alert.target.kind === 'security_source') return sourceProblem(alert.observed, null).title
+  if (alert.target.kind === 'security_events' && alert.value !== null)
+    return `${plural(alert.value, 'événement')} (seuil ${alert.threshold ?? '—'})`
   if (alert.value !== null) {
     const unit = metricUnit(alert.target.metric)
     const value = formatMetricValue(alert.value, unit)
@@ -286,6 +307,10 @@ export function alertLink(alert: Alert): AlertLink | null {
       return { to: '/host?tab=vulnerabilities', label: 'Voir les vulnérabilités' }
     case 'backup':
       return { to: '/backups', label: 'Voir les sauvegardes' }
+    case 'security_source':
+      return { to: '/security/sources', label: 'Voir la source' }
+    case 'security_events':
+      return { to: '/security/events', label: 'Voir les événements' }
   }
 }
 
@@ -323,6 +348,11 @@ export const emptyRuleValues: AlertRuleValues = {
   vulnSeverity: 'critical',
   fixableOnly: false,
   maxAgeHours: '26',
+  sourceId: '',
+  securitySeverity: '',
+  match: '',
+  minEvents: '20',
+  windowMinutes: '15',
 }
 
 /** Form values of an existing rule. The form edits one label; a rule from the API keeps its first one. */
@@ -351,6 +381,11 @@ export function ruleToValues(rule: AlertRule): AlertRuleValues {
         : p.vulnSeverity,
     fixableOnly: p.fixableOnly ?? false,
     maxAgeHours: String(p.maxAgeHours ?? 26),
+    sourceId: p.sourceId ?? '',
+    securitySeverity: p.securitySeverity ?? '',
+    match: p.match ?? '',
+    minEvents: String(p.minEvents ?? emptyRuleValues.minEvents),
+    windowMinutes: String(p.windowMinutes ?? emptyRuleValues.windowMinutes),
   }
 }
 
@@ -397,6 +432,22 @@ export function alertRuleInput(values: AlertRuleValues): AlertRuleInput {
         ...common,
         params: { maxAgeHours: Math.round(parseDecimal(values.maxAgeHours) ?? 26), forSeconds: 0 },
       }
+    case 'security_source':
+      return {
+        ...common,
+        params: { ...(values.sourceId ? { sourceId: values.sourceId } : {}), forSeconds },
+      }
+    case 'security_events': {
+      const params: AlertRuleInput['params'] = {
+        minEvents: parseDecimal(values.minEvents) ?? 0,
+        windowMinutes: parseDecimal(values.windowMinutes) ?? 0,
+        forSeconds: 0,
+      }
+      if (values.sourceId) params.sourceId = values.sourceId
+      if (values.securitySeverity) params.securitySeverity = values.securitySeverity
+      if (values.match.trim()) params.match = values.match.trim()
+      return { ...common, params }
+    }
   }
 }
 

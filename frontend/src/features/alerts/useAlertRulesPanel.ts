@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { useForm, useWatch } from 'react-hook-form'
 import { loadState } from '../../hooks/loadState'
+import { useSecuritySources } from '../../hooks/useSecuritySources'
 import { useSession } from '../../hooks/useSession'
 import {
   alertRuleInput,
@@ -29,8 +30,9 @@ import {
 } from '../../lib/api/alerts'
 import { listContainers } from '../../lib/api/monitoring'
 import { canManageAlerts } from '../../lib/roles'
+import { ruleSeverityOptions } from '../../lib/securityModule'
 import { vulnSeverityLabel } from '../../lib/vulnerabilities'
-import { alertRuleSchema, type AlertRuleValues } from '../../schemas/alertRule'
+import { alertRuleSchema, hasDuration, type AlertRuleValues } from '../../schemas/alertRule'
 import { alertRulesQueryKey, alertsQueryKey } from './queryKeys'
 
 /** Logic and view model of the rules tab of AlertsPage; changes are for administrators. */
@@ -44,6 +46,7 @@ export function useAlertRulesPanel() {
     queryFn: () => listContainers(false),
     enabled: canManage,
   })
+  const { sources } = useSecuritySources()
   // Every rule change may resolve alerts: refresh the whole module.
   const refresh = () => queryClient.invalidateQueries({ queryKey: alertsQueryKey })
 
@@ -115,6 +118,7 @@ export function useAlertRulesPanel() {
     isSaving: save.isPending,
     saveError: save.error?.message ?? null,
     type,
+    hasDuration: hasDuration(type),
     options: {
       types: ruleTypeOptions,
       severities: severityOptions,
@@ -140,6 +144,11 @@ export function useAlertRulesPanel() {
           label: container.name,
         })),
       ],
+      sources: [
+        { value: '', label: 'Toutes les sources' },
+        ...sources.map((source) => ({ value: source.id, label: source.name })),
+      ],
+      securitySeverities: ruleSeverityOptions,
     },
     toggleEnabled: (id: string) => {
       const rule = rules.find((candidate) => candidate.id === id)

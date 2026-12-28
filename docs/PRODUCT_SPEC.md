@@ -27,6 +27,7 @@ L'installation doit rester légère : un binaire, un fichier de base et le proxy
 - Historique du processeur, de la mémoire, du réseau et des volumes, sur les seules périodes que la rétention couvre (15 min à 7 j).
 - États des conteneurs Docker : répartition par état, puis chaque conteneur, ceux à vérifier (redémarrage en cours, pause, hors service, contrôle de santé en échec) en premier.
 - Activité des 24 dernières heures (alertes et événements), services systemd en échec, synthèse des vulnérabilités.
+- Section « Sécurité » si une source de sécurité est configurée : alertes, décisions, adresses et scénarios fréquents, source en panne signalée avec la date de ses derniers nombres. Absente sinon.
 - Images Snap (`/dev/loop*` montées sous `/snap`), en lecture seule et toujours pleines, exclues des totaux de stockage du tableau de bord ; leur nombre est indiqué et la page Stockage les liste.
 - Signaler explicitement les données indisponibles ou périmées ; aucune valeur fictive.
 
@@ -44,6 +45,13 @@ L'installation doit rester légère : un binaire, un fichier de base et le proxy
 - Fin du journal de chaque conteneur (stdout et stderr), en lecture seule, sans suivi continu (décision D-5).
 - Démarrage, arrêt et redémarrage d'un conteneur, désactivés par défaut, réservés aux `operator` et `admin` (décision D-5). Aucune création, suppression, exec, `kill`, `pause`, nettoyage ni autre administration Docker.
 
+### Sécurité (module optionnel)
+- Lecture des alertes et des décisions de CrowdSec par sa LAPI, sur la machine ou ailleurs, avec un compte Machine ou une clé Bouncer (guide : [SECURITY_MODULE.md](./SECURITY_MODULE.md)). Suricata est prévu, pas livré.
+- Synthèse, événements filtrables, page CrowdSec, gestion des sources par un administrateur avec test par étapes.
+- Lecture seule : aucun bannissement, débannissement ni réglage de l'outil.
+- Deux types de règles d'alerte (source injoignable, événements nombreux) ; aucun événement n'est notifié un par un.
+- Une donnée inconnue est dite inconnue, jamais zéro ; alertes, décisions et adresses ne sont pas additionnées ; aucune corrélation n'est annoncée ; aucune sévérité n'est inventée.
+
 ### Historique, événements et paramètres
 - Séries historiques brutes ou agrégées (1 min, 5 min, 1 h) avec bornes temporelles contrôlées.
 - Événements de changements d'état Docker et d'unités systemd en échec ou rétablies ; le statut des collecteurs est exposé par la santé et les paramètres.
@@ -60,7 +68,7 @@ Utilisateurs et accès, journaux système, services système, alertes et notific
 ## 4. Sécurité et limites
 
 - Authentification locale par identifiant et mot de passe, second facteur (application TOTP, passkey ou clé FIDO2, code de secours) si le compte en a un.
-- Pas de communication de collecte entre machines.
+- Pas de communication de collecte entre machines, sauf la lecture d'événements de sécurité chez un outil configuré par un administrateur (décision D-16).
 - Pas d'exécution de commandes arbitraires sur l'hôte ou dans les conteneurs.
 - Le navigateur ne reçoit jamais accès au socket Docker ou à son proxy.
 - L'API du Manager expose uniquement des DTO de consultation et d'authentification.
@@ -89,6 +97,7 @@ Limites connues, à ne pas présenter comme fonctionnelles :
 - Aucun journal de conteneur.
 - Le passage de PostgreSQL à SQLite ne migre pas les données existantes.
 - Installation avec Docker : sauvegardes, vulnérabilités, tâches de maintenance et actions sur les services absentes, faute d'unités systemd fournies ; mise à jour annoncée, à lancer sur la machine ; services systemd visibles avec `compose.systemd.yaml` seulement. Docker rootless, Podman et SELinux non essayés.
+- Module Sécurité : CrowdSec seulement. Suricata, le récepteur syslog et la réception HTTP sont prévus, pas livrés. Essayé avec CrowdSec 1.8.3 seulement (SECURITY_MODULE.md § 7).
 - La mise à jour de MonoOps depuis l'interface (SPEC_ADMINISTRATION.md § 8 quater) n'installe que la dernière release signée, sur un clic ; pas d'installation automatique, de version bêta ni de retour volontaire à une ancienne version.
 
 ## 7. Décisions produit
@@ -103,6 +112,7 @@ Ouvertes : voir SPEC_ADMINISTRATION.md § 10.
 
 ## 8. Historique
 
+- 28 décembre 2026 : module Sécurité, avec CrowdSec comme premier outil (décision D-16).
 - 27 décembre 2026 : installation avec Docker, au même rang que l'installation native (décision D-17).
 - 27 décembre 2026 : lecture de la dernière release de MonoOps et mise à jour depuis l'interface, avec releases signées (décision D-15).
 - 2.3 — 23 novembre 2026 : sessions consultables et révocables, expiration par inactivité, verrouillage de compte, réseaux autorisés, journal d'audit consultable et exportable, audit des refus (phase 1B) ; réinitialisation de mot de passe par un administrateur et changement imposé du mot de passe par défaut ; coffre de secrets, double authentification TOTP, codes de secours et second facteur exigible des administrateurs (phase 1C) ; lecture du journal système par `journalctl` (phase 2) ; services système en lecture par D-Bus et événements d'échec des unités (phase 3).

@@ -7,6 +7,7 @@ export type TokenScope =
   | 'events:read'
   | 'services:read'
   | 'backups:read'
+  | 'security:read'
   | 'services:operate'
   | 'containers:operate'
 

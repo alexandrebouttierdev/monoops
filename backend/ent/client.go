@@ -29,6 +29,7 @@ import (
 	"monoops/backend/ent/notificationchannel"
 	"monoops/backend/ent/recoverycode"
 	"monoops/backend/ent/securitypolicy"
+	"monoops/backend/ent/securitysource"
 	"monoops/backend/ent/session"
 	"monoops/backend/ent/totpsecret"
 	"monoops/backend/ent/user"
@@ -84,6 +85,8 @@ type Client struct {
 	RecoveryCode *RecoveryCodeClient
 	// SecurityPolicy is the client for interacting with the SecurityPolicy builders.
 	SecurityPolicy *SecurityPolicyClient
+	// SecuritySource is the client for interacting with the SecuritySource builders.
+	SecuritySource *SecuritySourceClient
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
 	// TotpSecret is the client for interacting with the TotpSecret builders.
@@ -125,6 +128,7 @@ func (c *Client) init() {
 	c.NotificationChannel = NewNotificationChannelClient(c.config)
 	c.RecoveryCode = NewRecoveryCodeClient(c.config)
 	c.SecurityPolicy = NewSecurityPolicyClient(c.config)
+	c.SecuritySource = NewSecuritySourceClient(c.config)
 	c.Session = NewSessionClient(c.config)
 	c.TotpSecret = NewTotpSecretClient(c.config)
 	c.User = NewUserClient(c.config)
@@ -241,6 +245,7 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		NotificationChannel:  NewNotificationChannelClient(cfg),
 		RecoveryCode:         NewRecoveryCodeClient(cfg),
 		SecurityPolicy:       NewSecurityPolicyClient(cfg),
+		SecuritySource:       NewSecuritySourceClient(cfg),
 		Session:              NewSessionClient(cfg),
 		TotpSecret:           NewTotpSecretClient(cfg),
 		User:                 NewUserClient(cfg),
@@ -284,6 +289,7 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		NotificationChannel:  NewNotificationChannelClient(cfg),
 		RecoveryCode:         NewRecoveryCodeClient(cfg),
 		SecurityPolicy:       NewSecurityPolicyClient(cfg),
+		SecuritySource:       NewSecuritySourceClient(cfg),
 		Session:              NewSessionClient(cfg),
 		TotpSecret:           NewTotpSecretClient(cfg),
 		User:                 NewUserClient(cfg),
@@ -322,8 +328,8 @@ func (c *Client) Use(hooks ...Hook) {
 		c.APIToken, c.Alert, c.AlertRule, c.AlertSilence, c.AppSetting, c.AuditLog,
 		c.BackupConfig, c.BackupRun, c.BackupSnapshot, c.Container, c.Event,
 		c.FailedUnit, c.HostInfo, c.LoginFailure, c.MaintenanceTask,
-		c.NotificationChannel, c.RecoveryCode, c.SecurityPolicy, c.Session,
-		c.TotpSecret, c.User, c.VulnerabilityFinding, c.VulnerabilityScan,
+		c.NotificationChannel, c.RecoveryCode, c.SecurityPolicy, c.SecuritySource,
+		c.Session, c.TotpSecret, c.User, c.VulnerabilityFinding, c.VulnerabilityScan,
 		c.WebauthnCredential,
 	} {
 		n.Use(hooks...)
@@ -337,8 +343,8 @@ func (c *Client) Intercept(interceptors ...Interceptor) {
 		c.APIToken, c.Alert, c.AlertRule, c.AlertSilence, c.AppSetting, c.AuditLog,
 		c.BackupConfig, c.BackupRun, c.BackupSnapshot, c.Container, c.Event,
 		c.FailedUnit, c.HostInfo, c.LoginFailure, c.MaintenanceTask,
-		c.NotificationChannel, c.RecoveryCode, c.SecurityPolicy, c.Session,
-		c.TotpSecret, c.User, c.VulnerabilityFinding, c.VulnerabilityScan,
+		c.NotificationChannel, c.RecoveryCode, c.SecurityPolicy, c.SecuritySource,
+		c.Session, c.TotpSecret, c.User, c.VulnerabilityFinding, c.VulnerabilityScan,
 		c.WebauthnCredential,
 	} {
 		n.Intercept(interceptors...)
@@ -384,6 +390,8 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.RecoveryCode.mutate(ctx, m)
 	case *SecurityPolicyMutation:
 		return c.SecurityPolicy.mutate(ctx, m)
+	case *SecuritySourceMutation:
+		return c.SecuritySource.mutate(ctx, m)
 	case *SessionMutation:
 		return c.Session.mutate(ctx, m)
 	case *TotpSecretMutation:
@@ -2827,6 +2835,139 @@ func (c *SecurityPolicyClient) mutate(ctx context.Context, m *SecurityPolicyMuta
 	}
 }
 
+// SecuritySourceClient is a client for the SecuritySource schema.
+type SecuritySourceClient struct {
+	config
+}
+
+// NewSecuritySourceClient returns a client for the SecuritySource from the given config.
+func NewSecuritySourceClient(c config) *SecuritySourceClient {
+	return &SecuritySourceClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `securitysource.Hooks(f(g(h())))`.
+func (c *SecuritySourceClient) Use(hooks ...Hook) {
+	c.hooks.SecuritySource = append(c.hooks.SecuritySource, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `securitysource.Intercept(f(g(h())))`.
+func (c *SecuritySourceClient) Intercept(interceptors ...Interceptor) {
+	c.inters.SecuritySource = append(c.inters.SecuritySource, interceptors...)
+}
+
+// Create returns a builder for creating a SecuritySource entity.
+func (c *SecuritySourceClient) Create() *SecuritySourceCreate {
+	mutation := newSecuritySourceMutation(c.config, OpCreate)
+	return &SecuritySourceCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of SecuritySource entities.
+func (c *SecuritySourceClient) CreateBulk(builders ...*SecuritySourceCreate) *SecuritySourceCreateBulk {
+	return &SecuritySourceCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *SecuritySourceClient) MapCreateBulk(slice any, setFunc func(*SecuritySourceCreate, int)) *SecuritySourceCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &SecuritySourceCreateBulk{err: fmt.Errorf("calling to SecuritySourceClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*SecuritySourceCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &SecuritySourceCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for SecuritySource.
+func (c *SecuritySourceClient) Update() *SecuritySourceUpdate {
+	mutation := newSecuritySourceMutation(c.config, OpUpdate)
+	return &SecuritySourceUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *SecuritySourceClient) UpdateOne(_m *SecuritySource) *SecuritySourceUpdateOne {
+	mutation := newSecuritySourceMutation(c.config, OpUpdateOne, withSecuritySource(_m))
+	return &SecuritySourceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *SecuritySourceClient) UpdateOneID(id uuid.UUID) *SecuritySourceUpdateOne {
+	mutation := newSecuritySourceMutation(c.config, OpUpdateOne, withSecuritySourceID(id))
+	return &SecuritySourceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for SecuritySource.
+func (c *SecuritySourceClient) Delete() *SecuritySourceDelete {
+	mutation := newSecuritySourceMutation(c.config, OpDelete)
+	return &SecuritySourceDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *SecuritySourceClient) DeleteOne(_m *SecuritySource) *SecuritySourceDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *SecuritySourceClient) DeleteOneID(id uuid.UUID) *SecuritySourceDeleteOne {
+	builder := c.Delete().Where(securitysource.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &SecuritySourceDeleteOne{builder}
+}
+
+// Query returns a query builder for SecuritySource.
+func (c *SecuritySourceClient) Query() *SecuritySourceQuery {
+	return &SecuritySourceQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeSecuritySource},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a SecuritySource entity by its id.
+func (c *SecuritySourceClient) Get(ctx context.Context, id uuid.UUID) (*SecuritySource, error) {
+	return c.Query().Where(securitysource.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *SecuritySourceClient) GetX(ctx context.Context, id uuid.UUID) *SecuritySource {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *SecuritySourceClient) Hooks() []Hook {
+	return c.hooks.SecuritySource
+}
+
+// Interceptors returns the client interceptors.
+func (c *SecuritySourceClient) Interceptors() []Interceptor {
+	return c.inters.SecuritySource
+}
+
+func (c *SecuritySourceClient) mutate(ctx context.Context, m *SecuritySourceMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&SecuritySourceCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&SecuritySourceUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&SecuritySourceUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&SecuritySourceDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown SecuritySource mutation op: %q", m.Op())
+	}
+}
+
 // SessionClient is a client for the Session schema.
 type SessionClient struct {
 	config
@@ -3663,14 +3804,14 @@ type (
 		APIToken, Alert, AlertRule, AlertSilence, AppSetting, AuditLog, BackupConfig,
 		BackupRun, BackupSnapshot, Container, Event, FailedUnit, HostInfo,
 		LoginFailure, MaintenanceTask, NotificationChannel, RecoveryCode,
-		SecurityPolicy, Session, TotpSecret, User, VulnerabilityFinding,
-		VulnerabilityScan, WebauthnCredential []ent.Hook
+		SecurityPolicy, SecuritySource, Session, TotpSecret, User,
+		VulnerabilityFinding, VulnerabilityScan, WebauthnCredential []ent.Hook
 	}
 	inters struct {
 		APIToken, Alert, AlertRule, AlertSilence, AppSetting, AuditLog, BackupConfig,
 		BackupRun, BackupSnapshot, Container, Event, FailedUnit, HostInfo,
 		LoginFailure, MaintenanceTask, NotificationChannel, RecoveryCode,
-		SecurityPolicy, Session, TotpSecret, User, VulnerabilityFinding,
-		VulnerabilityScan, WebauthnCredential []ent.Interceptor
+		SecurityPolicy, SecuritySource, Session, TotpSecret, User,
+		VulnerabilityFinding, VulnerabilityScan, WebauthnCredential []ent.Interceptor
 	}
 )

@@ -60,6 +60,9 @@ type RecoveryCode func(*sql.Selector)
 // SecurityPolicy is the predicate function for securitypolicy builders.
 type SecurityPolicy func(*sql.Selector)
 
+// SecuritySource is the predicate function for securitysource builders.
+type SecuritySource func(*sql.Selector)
+
 // Session is the predicate function for session builders.
 type Session func(*sql.Selector)
 

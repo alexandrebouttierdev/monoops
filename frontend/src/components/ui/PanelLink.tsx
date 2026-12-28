@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { cn } from '../../lib/cn'
 
-/** Way from a panel of the overview to the page that details it. */
+/** Way from a panel to the page that details it. */
 export function PanelLink({
   to,
   className,

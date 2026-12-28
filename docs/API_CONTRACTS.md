@@ -107,6 +107,18 @@ Ce document est le contrat exact de l'API implémentée. Toute différence entre
 | `GET /api/v1/vulnerabilities/{findingID}` | oui | Un constat (§ 4.9) |
 | `GET /api/v1/vulnerabilities/scans` | oui | Derniers scans (§ 4.9) |
 | `POST /api/v1/vulnerabilities/scans` | `operator` | Lance un scan (§ 4.9) |
+| `GET /api/v1/security/overview` | oui | Synthèse du module Sécurité (§ 4.15) |
+| `GET /api/v1/security/crowdsec` | oui | Détail des sources CrowdSec (§ 4.15) |
+| `GET /api/v1/security/events` | oui | Événements de sécurité filtrés et paginés (§ 4.15) |
+| `GET /api/v1/security/events/{eventID}` | oui | Un événement, avec son JSON d'origine pour `operator` et `admin` (§ 4.15) |
+| `GET /api/v1/security/decisions` | oui | Décisions en vigueur ou terminées (§ 4.15) |
+| `GET /api/v1/security/sources` | oui | Sources de sécurité, réglages pour `admin` seulement (§ 4.15) |
+| `POST /api/v1/security/sources` | admin | Ajoute une source (§ 4.15) |
+| `POST /api/v1/security/sources/test` | admin | Teste une source sans l'enregistrer (§ 4.15) |
+| `PUT /api/v1/security/sources/{sourceID}` | admin | Remplace une source (§ 4.15) |
+| `DELETE /api/v1/security/sources/{sourceID}` | admin | Supprime une source, ses événements et ses décisions (§ 4.15) |
+| `POST /api/v1/security/sources/{sourceID}/test` | admin | Teste une source enregistrée (§ 4.15) |
+| `PUT /api/v1/security/retention` | admin | Modifie la conservation des événements de sécurité (§ 4.15) |
 | `GET /api/v1/cron` | oui | Tâches Cron du système, scripts run-parts et timers (§ 4.11) |
 | `GET /api/v1/maintenance/tasks` | oui | Tâches du catalogue de maintenance (§ 4.13) |
 | `PUT /api/v1/maintenance/tasks/{kind}` | `admin` | Horaire et paramètres d'une tâche de maintenance (§ 4.13) |
@@ -125,14 +137,14 @@ Ce document est le contrat exact de l'API implémentée. Toute différence entre
 | `GET /api/v1/backups/snapshots` | oui | Instantanés du dépôt (§ 4.10) |
 | `POST /api/v1/backups/ssh-key` | admin | Génère ou remplace la clé SSH du Manager pour les dépôts SFTP (§ 4.10) |
 
-Toutes les routes de supervision sont en lecture seule ; les seules écritures sont l'authentification, `PUT /api/v1/settings/retention`, la gestion des comptes, les demandes d'alimentation de la machine, les règles d'alerte, l'acquittement d'une alerte, les silences, les canaux de notification, le lancement d'un scan de vulnérabilités et la mise à jour de MonoOps. La colonne « Session » indique `admin` pour les routes réservées au rôle administrateur, `operator` pour celles ouvertes aux opérateurs et administrateurs (§ 3.1). Une route inconnue sous `/api` répond `404 NOT_FOUND`, une méthode non prévue `405 METHOD_NOT_ALLOWED`, toujours au format d'erreur du § 8. Le journal système et les unités systemd ne sont lus qu'en lecture seule. Il n'existe aucune route d'Agent, d'hôte distant, de journaux de conteneurs, ni d'action Docker (création, suppression, démarrage, arrêt, restart, exec).
+Toutes les routes de supervision sont en lecture seule ; les seules écritures sont l'authentification, `PUT /api/v1/settings/retention`, la gestion des comptes, les demandes d'alimentation de la machine, les règles d'alerte, l'acquittement d'une alerte, les silences, les canaux de notification, le lancement d'un scan de vulnérabilités, les sources de sécurité et la mise à jour de MonoOps. La colonne « Session » indique `admin` pour les routes réservées au rôle administrateur, `operator` pour celles ouvertes aux opérateurs et administrateurs (§ 3.1). Une route inconnue sous `/api` répond `404 NOT_FOUND`, une méthode non prévue `405 METHOD_NOT_ALLOWED`, toujours au format d'erreur du § 8. Le journal système et les unités systemd ne sont lus qu'en lecture seule. Il n'existe aucune route d'Agent, d'hôte distant, de journaux de conteneurs, ni d'action Docker (création, suppression, démarrage, arrêt, restart, exec).
 
 ### Paramètres de chemin
 
 - `containerID` : UUID Manager (`8-4-4-4-12` hexadécimal minuscule) ou ID Docker de 12 à 64 caractères hexadécimaux minuscules. Sinon `400 VALIDATION_ERROR` ; inconnu → `404 NOT_FOUND`.
 - `userID` : UUID Manager en minuscules (`8-4-4-4-12`). Sinon `400 VALIDATION_ERROR` ; inconnu → `404 NOT_FOUND`.
 - `action` : `reboot` ou `poweroff`. Sinon `400 VALIDATION_ERROR`.
-- `alertID`, `ruleID` : UUID en minuscules (`8-4-4-4-12`). Sinon `400 VALIDATION_ERROR` ; inconnu → `404 NOT_FOUND`.
+- `eventID`, `sourceID` (module Sécurité), `alertID`, `ruleID` : UUID en minuscules (`8-4-4-4-12`). Sinon `400 VALIDATION_ERROR` ; inconnu → `404 NOT_FOUND`.
 - `unitName` : nom d'unité systemd, éventuellement encodé (`getty%40tty1.service`), motif `^[A-Za-z0-9@._:\-]{1,255}\.(service|timer|socket)$`. Sinon `400 VALIDATION_ERROR` ; absent du dernier inventaire → `404 NOT_FOUND`.
 - `metricName` : 64 caractères au plus, motif `^[a-z][a-z0-9_]*(\.[a-z0-9_]+)+$` (ex. `cpu.percent`). Sinon `400 VALIDATION_ERROR`. Un nom valide mais jamais collecté renvoie une liste vide.
 
@@ -244,7 +256,7 @@ TOTP (RFC 6238 : HMAC-SHA-1, 6 chiffres, 30 s, ±1 période, un code n'est accep
 
 Jetons en lecture seule pour les scripts (SPEC_ADMINISTRATION.md § 3.5, phase 8A). Chaque compte gère ses jetons ; un administrateur liste et révoque ceux de tous.
 
-- **Usage** : en-tête `Authorization: Bearer mop_<43 caractères>` sur une route `GET` (ou `HEAD`) de ses portées ; aucun cookie, aucun contrôle d'origine. Portées : `metrics:read` (`/api/v1/dashboard`, `/api/v1/host…`), `containers:read` (`/api/v1/containers…` sauf le journal d'un conteneur, `/api/v1/docker…`), `events:read` (`/api/v1/events`), `services:read` (`/api/v1/system/units…`, en lecture), `backups:read` (`/api/v1/backups/summary`, `/runs…`, `/snapshots`). **Portées d'action** (décision D-4) : `services:operate` ouvre `POST /api/v1/system/units/{unitName}/actions` (§ 4.7) et `containers:operate` `POST /api/v1/containers/{containerID}/actions` (§ 6.4), chacune avec la route `GET …/actions/last` correspondante ; ce sont les seules requêtes `POST` permises à un jeton. Le rôle du compte doit permettre l'action à la création du jeton (`403 TOKEN_SCOPE_NOT_ALLOWED` sinon : `operator` ou `admin`) et à chaque usage (`403 FORBIDDEN`, audité, si le compte a perdu ce rôle) ; la route applique ses propres contrôles (liste blanche, réglages, limite de 30 actions par minute du compte). Avant l'action, une ligne d'audit nomme le jeton (`api_token` / UUID du jeton / `act` / `requested`, même `requestId` que l'audit de l'action) ; sans écriture possible, rien n'est fait (`503 TOKEN_ACTION_NOT_AUDITED`). Toute autre route ou méthode : `403 TOKEN_SCOPE_DENIED`. Jeton inconnu, révoqué, expiré, ou compte désactivé ou supprimé : `401 TOKEN_INVALID`. Les lectures ne sont pas auditées ; `lastUsedAt` est écrit au plus une fois par minute.
+- **Usage** : en-tête `Authorization: Bearer mop_<43 caractères>` sur une route `GET` (ou `HEAD`) de ses portées ; aucun cookie, aucun contrôle d'origine. Portées : `metrics:read` (`/api/v1/dashboard`, `/api/v1/host…`), `containers:read` (`/api/v1/containers…` sauf le journal d'un conteneur, `/api/v1/docker…`), `events:read` (`/api/v1/events`), `services:read` (`/api/v1/system/units…`, en lecture), `backups:read` (`/api/v1/backups/summary`, `/runs…`, `/snapshots`), `security:read` (`/api/v1/security/overview`, `/crowdsec`, `/events…`, `/decisions`, `/sources`, avec ce que voit un `viewer` : ni réglages des sources ni JSON d'origine, quel que soit le rôle du compte). **Portées d'action** (décision D-4) : `services:operate` ouvre `POST /api/v1/system/units/{unitName}/actions` (§ 4.7) et `containers:operate` `POST /api/v1/containers/{containerID}/actions` (§ 6.4), chacune avec la route `GET …/actions/last` correspondante ; ce sont les seules requêtes `POST` permises à un jeton. Le rôle du compte doit permettre l'action à la création du jeton (`403 TOKEN_SCOPE_NOT_ALLOWED` sinon : `operator` ou `admin`) et à chaque usage (`403 FORBIDDEN`, audité, si le compte a perdu ce rôle) ; la route applique ses propres contrôles (liste blanche, réglages, limite de 30 actions par minute du compte). Avant l'action, une ligne d'audit nomme le jeton (`api_token` / UUID du jeton / `act` / `requested`, même `requestId` que l'audit de l'action) ; sans écriture possible, rien n'est fait (`503 TOKEN_ACTION_NOT_AUDITED`). Toute autre route ou méthode : `403 TOKEN_SCOPE_DENIED`. Jeton inconnu, révoqué, expiré, ou compte désactivé ou supprimé : `401 TOKEN_INVALID`. Les lectures ne sont pas auditées ; `lastUsedAt` est écrit au plus une fois par minute.
 - `POST /api/v1/auth/tokens` avec `{ "name": "Home Assistant", "scopes": ["metrics:read"], "expiresInDays": 90 }` → `201 { "token": "mop_…", "apiToken": Jeton }`, en-tête `Cache-Control: no-store` : le jeton n'est plus jamais renvoyé, seul son SHA-256 est stocké. `name` 1 à 100 caractères, au moins une portée, sans doublon, `expiresInDays` 1 à 365 (90 si absent ; sans expiration impossible). Plus de 20 jetons pour le compte : `409 TOO_MANY_TOKENS`. Portée d'action que le rôle ne permet pas : `403 TOKEN_SCOPE_NOT_ALLOWED`. Audité (`api_token` / UUID / `create`).
 - `GET /api/v1/auth/tokens` → `{ "tokens": [Jeton], "scopes": [...] }`, les plus récents d'abord ; `?scope=all` (admin) : ceux de tous les comptes, sinon `403 FORBIDDEN` (audité). Jeton : `{ "id", "name", "prefix" (12 premiers caractères), "scopes", "username", "createdAt", "expiresAt", "lastUsedAt" }`.
 - `DELETE /api/v1/auth/tokens/{tokenID}` → `204` ; jeton d'un autre compte pour un non-administrateur, ou inconnu : `404 NOT_FOUND`. Audité (`api_token` / UUID / `revoke`).
@@ -522,10 +534,12 @@ Moteur d'alertes intégré (SPEC_ADMINISTRATION.md § 6), évalué toutes les 15
 | `collector` | `collector` (`system`, `docker`, `services`), `forSeconds` | Le collecteur n'est ni `ok`, ni en démarrage (`starting`, `pending`) |
 | `vulnerabilities` | `vulnSeverity` (`critical`, `high`, `medium`, `low` : sévérité minimale), `fixableOnly` (facultatif) | Au moins un constat présent (§ 4.9) de cette sévérité ou plus grave, corrigeable si `fixableOnly` ; immédiat. Gelée tant qu'aucun scan n'a réussi. Une alerte par règle (cible `vulnerabilities`), `value` = nombre de constats |
 | `backup` | `maxAgeHours` (1 à 720) | Dernière sauvegarde réussie (§ 4.10) plus ancienne que `maxAgeHours` heures (à défaut, l'initialisation du dépôt), ou dernière sauvegarde en échec ; immédiat. Gelée tant qu'aucun dépôt n'est initialisé. Une alerte par règle (cible `backup`), `value` = âge du dernier succès en heures (au dixième), `threshold` = `maxAgeHours`, `observed` = `failed` après un échec |
+| `security_source` | `sourceId` (facultatif : toutes), `forSeconds` | Une source activée (§ 4.15) est en erreur ; chaque source est une cible, `observed` = code de l'erreur |
+| `security_events` | `sourceId` (facultatif : toutes), `securitySeverity` (facultatif : `critical`, `high`, `medium`, `low`, `info`, sévérité minimale), `match` (facultatif, 100 octets au plus, même recherche que `search` au § 4.15), `minEvents` (1 à 10 000), `windowMinutes` (5 à 1 440) | Au moins `minEvents` événements correspondent dans les `windowMinutes` dernières minutes ; immédiat (`forSeconds` refusé). Gelée tant qu'aucune source concernée qui lit des alertes n'est `ok`. Une alerte par règle (cible `security_events`), `value` = nombre d'événements, `threshold` = `minEvents`. Un événement sans sévérité ne répond à aucune `securitySeverity` |
 
 - `name` : 1 à 100 octets sans caractère de contrôle ; `severity` : `info`, `warning`, `critical` ; `operator` : `>`, `>=`, `<`, `<=` ; `threshold` : nombre fini ; `forSeconds` : 0 à 86 400 (durée pendant laquelle la condition doit rester vraie) ; `labels` : 5 au plus, clés parmi celles de la métrique, valeurs de 1 à 255 octets. Un paramètre qui n'appartient pas au type est refusé.
 - Métriques : celles du catalogue renvoyé par `GET /api/v1/alert-rules` (`catalog.hostMetrics` et `catalog.containerMetrics`, chacune avec ses labels), sous-ensemble des § 5.4 et § 5.5 sans compteurs cumulés ni totaux, plus `memory.available_percent` (hôte), dérivée par le moteur : `memory.available / memory.total × 100`. `catalog.containerStates`, `catalog.collectors` et `catalog.vulnerabilitySeverities` listent les autres valeurs acceptées.
-- Sept règles par défaut (`default: true`) : disque `filesystem.percent > 85` 5 min, mémoire `memory.available_percent < 10` 5 min (`warning`) ; température `temperature.celsius > 85` 2 min (`critical`, seuil fixe : les seuils des capteurs ne sont pas collectés) ; collecte système et collecte Docker indisponibles 2 min (`warning`) ; unité en échec, motif `*` (`critical`) ; sauvegarde en retard ou en échec, `maxAgeHours` 26 (`warning`, migration `011`). Modifiables et désactivables, non supprimables.
+- Neuf règles par défaut (`default: true`) : disque `filesystem.percent > 85` 5 min, mémoire `memory.available_percent < 10` 5 min (`warning`) ; température `temperature.celsius > 85` 2 min (`critical`, seuil fixe : les seuils des capteurs ne sont pas collectés) ; collecte système et collecte Docker indisponibles 2 min (`warning`) ; unité en échec, motif `*` (`critical`) ; sauvegarde en retard ou en échec, `maxAgeHours` 26 (`warning`, migration `011`) ; source de sécurité en erreur depuis 10 min (`warning`) et 20 événements de sécurité en 15 min (`warning`, **désactivée** à la livraison), migration `022`. Modifiables et désactivables, non supprimables.
 
 **Alerte** :
 
@@ -534,7 +548,8 @@ Moteur d'alertes intégré (SPEC_ADMINISTRATION.md § 6), évalué toutes les 15
   "id": "uuid", "ruleId": "uuid", "ruleName": "Disque presque plein", "ruleType": "host_metric",
   "severity": "warning", "state": "firing",
   "target": { "kind": "host", "metric": "filesystem.percent", "labels": { "mountpoint": "/", "device": "sda1" },
-              "containerId": null, "containerName": null, "unit": null, "collector": null },
+              "containerId": null, "containerName": null, "unit": null, "collector": null,
+              "sourceId": null, "sourceName": null },
   "value": 91.5, "threshold": 85, "observed": null,
   "firedAt": "2026-11-24T10:05:00Z", "acknowledgedAt": null, "acknowledgedBy": null,
   "resolvedAt": null, "resolution": null,
@@ -542,7 +557,7 @@ Moteur d'alertes intégré (SPEC_ADMINISTRATION.md § 6), évalué toutes les 15
 }
 ```
 
-- `target.kind` : `host`, `container`, `unit`, `collector` ou `vulnerabilities` (paquets de la machine). `value` et `threshold` : règles de métrique (valeur au déclenchement) ; `observed` : état qui a déclenché les autres règles (`exited`, `failed (exit-code)`, `unavailable`). `ruleName`, `ruleType` et `severity` sont copiés au déclenchement.
+- `target.kind` : `host`, `container`, `unit`, `collector`, `vulnerabilities` (paquets de la machine), `backup`, `security_source` ou `security_events`. Pour ces deux derniers, `sourceId` et `sourceName` désignent la source ; ils valent `null` dans tous les autres cas, et pour une règle `security_events` sur toutes les sources. `value` et `threshold` : règles de métrique (valeur au déclenchement) ; `observed` : état qui a déclenché les autres règles (`exited`, `failed (exit-code)`, `unavailable`). `ruleName`, `ruleType` et `severity` sont copiés au déclenchement.
 - Cycle : `firing` → `acknowledged` (facultatif) → `resolved`. Une seule alerte ouverte par règle et par cible ; une condition de nouveau vraie après la résolution ouvre une nouvelle alerte. `resolution` : `condition_cleared` (condition fausse), `no_data` (série absente d'un cycle à jour depuis 5 min), `target_gone` (conteneur ou unité sorti de l'inventaire), `rule_disabled`, `rule_deleted`, `rule_changed` (type, sévérité ou paramètres modifiés ; un simple renommage garde les alertes).
 - `targetKey` : clé stable de la cible, reprise par un silence de portée `target`. `silenced` : un silence en vigueur couvre l'alerte ouverte (toujours `false` pour une alerte résolue) ; l'alerte reste listée, seules ses notifications sont suspendues. `lastNotifiedAt` : dernier message envoyé à son sujet, tous canaux confondus, `null` sinon.
 - Une source illisible ou périmée (aucun cycle hôte de moins de 5 min, collecte Docker hors `ok`, inventaire systemd hors `ok`) ne déclenche ni ne résout les règles qui en dépendent. Le début d'une condition qui n'a pas encore tenu sa durée est gardé en mémoire : après un redémarrage du Manager, la durée recommence ; les alertes ouvertes, elles, sont conservées.
@@ -927,6 +942,104 @@ Voir SPEC_ADMINISTRATION.md § 8 quater. Aucun jeton d'API n'accède à ces rout
 
 La demande est auditée avant le démarrage de l'unité (`manager` / version / `update`, `requested`), puis son résultat (`success` ou `failure`). Sans base de données, les trois routes répondent `503 UPDATES_UNAVAILABLE`.
 
+### 4.15 Module Sécurité
+
+Ce que des outils de sécurité ont détecté, lu en arrière-plan par le Manager (guide : [SECURITY_MODULE.md](./SECURITY_MODULE.md)). Aujourd'hui CrowdSec, par sa LAPI, en lecture seule : aucune route ne pose ni ne lève une décision. Sans lien avec la politique de connexion (`/api/v1/security/policy`, § 3.3).
+
+Lectures : tous les rôles et la portée de jeton `security:read`. Écritures et tests : `admin` par session, audités. Tout paramètre inconnu ou répété → `400 VALIDATION_ERROR`. Sans base de données, toutes ces routes répondent `503 SECURITY_UNAVAILABLE`.
+
+**Source** :
+
+```json
+{
+  "id": "uuid", "name": "CrowdSec", "type": "crowdsec", "enabled": true, "status": "ok", "access": "machine",
+  "settings": { "url": "https://crowdsec.example:8080", "machineId": "monoops", "caCertificate": "",
+                "allowPlainHttp": false, "intervalSeconds": 60 },
+  "lastSuccessAt": "2026-12-27T10:00:00Z", "failingSince": null, "lastError": null, "lastErrorStatus": null,
+  "decisionsTruncated": false
+}
+```
+
+- `status` : `disabled` (désactivée), `pending` (jamais lue), `ok`, `error` (dernière lecture en échec). `access` : `machine` (alertes et décisions) ou `bouncer` (décisions seulement).
+- `settings` : `null` pour un compte qui n'est pas `admin`, pour un jeton, et toujours dans `/overview` et `/crowdsec`. Le secret n'est jamais renvoyé, ni son empreinte.
+- `lastError` : `unknown_host`, `address_refused`, `connection`, `timeout`, `tls`, `redirect`, `authentication`, `forbidden`, `http_status`, `invalid_response` ou `secrets` (SECURITY_MODULE.md § 6) ; `lastErrorStatus` : statut HTTP quand la source en a rendu un. `failingSince` : premier échec depuis le dernier succès.
+- `decisionsTruncated` : la source tient plus de décisions que MonoOps n'en lit ; leur nombre est un minimum.
+
+`GET /api/v1/security/sources` → `{ "sources": [Source], "secretsAvailable": true, "retentionDays": 30, "maxEvents": 100000 }`, par nom. `secretsAvailable` : la clé du coffre est présente ; sans elle, aucune source ne peut être ajoutée.
+
+`POST /api/v1/security/sources` avec `{ "name", "type", "enabled", "access", "settings", "secret" }` → `201 { "source": Source }`. `PUT /api/v1/security/sources/{sourceID}` avec le même corps → `200 { "source": Source }`. Champs inconnus refusés, `enabled` obligatoire.
+
+- `name` : 1 à 100 octets ; `type` : `crowdsec`, non modifiable ; `url` : `http` ou `https`, sans identifiant, paramètre ni fragment ; `machineId` : obligatoire avec `machine`, refusé avec `bouncer` ; `caCertificate` : certificats PEM, avec une adresse `https` ; `intervalSeconds` : 30 à 3 600, 60 si absent.
+- `allowPlainHttp` : confirme une adresse `http` hors de la machine, sinon `400 PLAIN_HTTP_NOT_CONFIRMED`. Remis à `false` quand il est inutile.
+- `secret` : mot de passe du compte Machine ou clé Bouncer. Absent ou `null` dans un `PUT` : le secret enregistré est gardé, sauf si l'adresse, l'accès, l'identifiant ou l'autorité change (`400 SOURCE_SECRET_REQUIRED`).
+- Une autre source lit déjà cette adresse : `409 SOURCE_EXISTS` (`localhost`, `127.0.0.0/8` et `::1` sont la même machine). Plus de 20 sources : `409 TOO_MANY_SOURCES`. Sans clé du coffre : `503 SECRETS_UNAVAILABLE`. Audité (`security_source` / UUID / `create`, `update`).
+
+`DELETE /api/v1/security/sources/{sourceID}` → `200 { "deleted": true }`, avec ses événements et ses décisions. Rien n'est supprimé dans l'outil. Audité (`delete`).
+
+`POST /api/v1/security/sources/test` (corps d'une source) et `POST /api/v1/security/sources/{sourceID}/test` (corps vide : la source enregistrée ; sinon les valeurs saisies, dont le secret peut être omis aux conditions du `PUT`) → `200`, même si le test échoue :
+
+```json
+{
+  "test": {
+    "ok": false,
+    "steps": [
+      { "name": "address", "status": "ok", "error": null },
+      { "name": "certificate", "status": "skipped", "error": null },
+      { "name": "authentication", "status": "failed", "error": { "code": "authentication", "status": 401 } },
+      { "name": "read", "status": "skipped", "error": null }
+    ],
+    "alerts": null, "decisions": null
+  }
+}
+```
+
+- `alerts` et `decisions` : nombres lus par le test, `null` s'ils ne l'ont pas été ; au plus 100 alertes sont lues. 12 s au plus, un seul test à la fois : `409 SOURCE_TEST_RUNNING`. Rien n'est enregistré, hormis l'audit (`test`, cible `new` avant la création).
+
+`PUT /api/v1/security/retention` avec `{ "retentionDays": 30 }` (1 à 365) → `200 { "retentionDays": 30 }`. Audité (`security_retention` / `events` / `update`).
+
+`GET /api/v1/security/overview[?window=24h|7d|30d]` →
+
+```json
+{
+  "window": { "name": "24h", "start": "2026-12-26T11:00:00Z", "end": "2026-12-27T11:00:00Z", "barSeconds": 3600 },
+  "sources": [Source],
+  "timelines": [{ "sourceId": "uuid", "total": 12,
+                  "bars": [{ "critical": 0, "high": 0, "medium": 0, "low": 0, "info": 0, "none": 3 }] }],
+  "crowdsec": {
+    "alerts": { "total": 12, "recent": 3, "addresses": 4 },
+    "decisions": { "active": 5, "addresses": 4, "otherTargets": 1, "expired": 2, "lifted": 0, "truncated": false },
+    "scenarios": [{ "name": "crowdsecurity/ssh-bf", "count": 7 }]
+  },
+  "latestEvents": [Événement]
+}
+```
+
+- `window` : `24h` par défaut. Barres d'une heure (`24h`), de six heures (`7d`) ou d'un jour (`30d`), aux bornes UTC ; la dernière est celle en cours.
+- `timelines` : une par source activée dont les événements ont déjà été lus. Une source sans événements connus (clé Bouncer, jamais lue) n'y figure pas : ce n'est pas zéro.
+- `crowdsec` : `null` sans source CrowdSec activée. `alerts` et `decisions` valent `null` tant qu'elles ne sont pas connues. `recent` : alertes de la dernière heure ; `addresses` d'une alerte : adresses distinctes signalées ; `addresses` et `otherTargets` d'une décision : adresses distinctes, et plages, pays ou réseaux distincts, visés par une décision en vigueur ; `expired` et `lifted` : décisions terminées sur la période. Ces nombres ne s'additionnent pas.
+- `latestEvents` : les six derniers événements, toutes périodes confondues. Les listes communautaires (origines `CAPI` et `lists`) ne sont jamais comptées.
+
+`GET /api/v1/security/crowdsec[?window=…]` → `{ "window", "sources", "timelines", "summary" }` pour les seules sources CrowdSec, `summary` ayant la forme de `crowdsec` ci-dessus.
+
+**Événement** :
+
+```json
+{
+  "id": "uuid", "sourceId": "uuid", "sourceName": "CrowdSec", "sourceType": "crowdsec",
+  "severity": "none", "title": "crowdsecurity/ssh-bf", "message": "Ip 192.0.2.7 performed 'crowdsecurity/ssh-bf'…",
+  "scope": "Ip", "address": "192.0.2.7", "country": "FR", "asName": "Example Net", "action": "ban", "eventCount": 6,
+  "occurredAt": "2026-12-27T10:12:00Z", "startedAt": "2026-12-27T10:11:40Z", "receivedAt": "2026-12-27T10:12:30Z"
+}
+```
+
+- `severity` : `critical`, `high`, `medium`, `low`, `info` ou `none`. CrowdSec ne donne pas de sévérité : ses alertes valent toujours `none`, qui ne veut pas dire « faible ». Un champ que l'outil n'a pas donné vaut `null`. `action` : type des décisions prises (`ban`…) ou `simulation`. Les textes viennent d'attaquants : à afficher comme du texte.
+
+`GET /api/v1/security/events[?sourceId=…&sourceType=crowdsec&severity=high,none&search=…&address=…&from=…&to=…&cursor=…&limit=…]` → `{ "events": [Événement], "nextCursor": "…" }`, du plus récent au plus ancien. `severity` : valeurs séparées par des virgules ; `search` : texte (100 octets au plus) cherché dans le titre, le message, l'adresse, le pays et l'opérateur ; `address` : adresse exacte ; `[from, to)` en RFC 3339 ; `limit` 1 à 200, défaut 50 ; pagination du § 9.
+
+`GET /api/v1/security/events/{eventID}` → `{ "event": { …Événement, "raw": { … } } }`. `raw` : JSON d'origine nettoyé (16 Kio au plus), `null` pour un `viewer` et pour un jeton.
+
+`GET /api/v1/security/decisions[?sourceId=…&state=active|ended&search=…&cursor=…&limit=…]` → `{ "decisions": [Décision], "nextCursor": "…" }`. `active` (défaut) : en vigueur, la plus proche de son terme d'abord ; `ended` : terminées, la plus récente d'abord. `search` : valeur ou scénario. Décision : `{ "id", "sourceId", "sourceName", "type", "scope", "value", "origin", "scenario", "startedAt", "expiresAt", "endedAt", "endReason" }` ; `startedAt` vaut `null` avec une clé Bouncer ; `endReason` : `expired` (terme atteint) ou `lifted` (disparue avant son terme).
+
 ## 5. Métriques
 
 ### 5.1 Échantillon
@@ -1257,7 +1370,7 @@ Les routes sont versionnées sous `/api/v1`. Un changement incompatible (champ s
 | `TOO_MANY_RULES` | 409 | Plus de 200 règles d'alerte |
 | `TOO_MANY_SILENCES` | 409 | Plus de 100 silences en vigueur |
 | `TOO_MANY_CHANNELS` | 409 | Plus de 20 canaux de notification |
-| `SECRETS_UNAVAILABLE` | 503 | Clé maître absente : secrets des canaux indisponibles |
+| `SECRETS_UNAVAILABLE` | 503 | Clé maître absente : secrets des canaux et des sources de sécurité indisponibles |
 | `NOTIFICATION_FAILED` | 502 | Envoi de test en échec (code et statut seulement) |
 | `ALERTS_UNAVAILABLE` | 503 | Moteur d'alertes arrêté (base de données indisponible) |
 | `SCAN_IN_PROGRESS` | 409 | Un scan de vulnérabilités est déjà en cours |
@@ -1272,6 +1385,13 @@ Les routes sont versionnées sous `/api/v1`. Un changement incompatible (champ s
 | `UPDATER_UNAVAILABLE` | 503 | Unité de mise à jour absente ou systemd injoignable |
 | `UPDATE_REFUSED` | 503 | polkit refuse de démarrer la mise à jour |
 | `UPDATE_FAILED` | 500 | Demande de mise à jour impossible à enregistrer |
+| `PLAIN_HTTP_NOT_CONFIRMED` | 400 | Source de sécurité en HTTP hors de la machine, sans confirmation |
+| `SOURCE_SECRET_REQUIRED` | 400 | Secret à saisir : source nouvelle, ou adresse, accès, identifiant ou autorité modifiés |
+| `SOURCE_EXISTS` | 409 | Une autre source de sécurité lit déjà cette adresse |
+| `TOO_MANY_SOURCES` | 409 | Plus de 20 sources de sécurité |
+| `SOURCE_TEST_RUNNING` | 409 | Un test de source est déjà en cours |
+| `SECURITY_UNAVAILABLE` | 503 | Module Sécurité indisponible (base de données absente) |
+| `SECURITY_FAILED` | 500 | Lecture ou écriture du module Sécurité en échec |
 | `ALERTS_FAILED` | 500 | Lecture ou écriture des alertes en échec |
 | `INTERNAL_ERROR` | 500 | Autre erreur serveur |
 
@@ -1279,7 +1399,7 @@ Aucune trace de pile, chemin local, secret ou réponse Docker brute dans les err
 
 ## 9. Pagination par curseur
 
-`GET /api/v1/containers`, `GET /api/v1/events` et `GET /api/v1/containers/{containerID}/events` sont paginés par curseur :
+`GET /api/v1/containers`, `GET /api/v1/events`, `GET /api/v1/containers/{containerID}/events`, `GET /api/v1/security/events` et `GET /api/v1/security/decisions` sont paginés par curseur :
 
 - `cursor` : la valeur `nextCursor` de la page précédente, encodée dans l'adresse. Absent ou vide : première page. `nextCursor` est non nul tant qu'il reste des résultats et `null` sur la dernière page.
 - Le curseur est opaque : base64url sans remplissage du JSON `{"k": clé de tri, "id": identifiant}` du dernier élément de la page, 1 024 caractères au plus. Un curseur mal formé (base64url, JSON, champ inconnu, `id` qui n'est pas un UUID, clé vide, horodatage invalide pour les événements) ou répété → `400 VALIDATION_ERROR`.

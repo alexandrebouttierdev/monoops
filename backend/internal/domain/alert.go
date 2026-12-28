@@ -77,6 +77,20 @@ const (
 	// AlertRuleBackup fires while the last successful backup is older than
 	// MaxAgeHours, or the last backup failed (SPEC_ADMINISTRATION.md § 6.1).
 	AlertRuleBackup AlertRuleType = "backup"
+	// AlertRuleSecuritySource fires while a security source cannot be read
+	// for ForSeconds.
+	AlertRuleSecuritySource AlertRuleType = "security_source"
+	// AlertRuleSecurityEvents fires while the last WindowMinutes hold
+	// MinEvents matching events (docs/SECURITY_MODULE.md).
+	AlertRuleSecurityEvents AlertRuleType = "security_events"
+)
+
+// Bounds of a security events rule. The window is not shorter than the
+// collection of a source, which would leave events out.
+const (
+	MinSecurityRuleWindow = 5
+	MaxSecurityRuleWindow = 1440
+	MaxSecurityRuleEvents = 10000
 )
 
 // MaxBackupAgeHours bounds the age a backup rule tolerates (30 days).
@@ -175,9 +189,39 @@ type AlertRuleParams struct {
 	// MaxAgeHours: backup rule, the age of the last successful backup
 	// that fires it (1 to 720).
 	MaxAgeHours int `json:"maxAgeHours,omitempty"`
+	// SourceID: security rules, nil for every source.
+	SourceID *uuid.UUID `json:"sourceId,omitempty"`
+	// SecuritySeverity, Match, MinEvents and WindowMinutes: security events
+	// rule. SecuritySeverity is the minimum severity, "" for every event;
+	// Match is looked for in the scenario or signature.
+	SecuritySeverity SecuritySeverity `json:"securitySeverity,omitempty"`
+	Match            string           `json:"match,omitempty"`
+	MinEvents        int              `json:"minEvents,omitempty"`
+	WindowMinutes    int              `json:"windowMinutes,omitempty"`
 	// ForSeconds is how long the condition must hold (0 to 86 400). A
 	// failed unit and a vulnerability fire at once.
 	ForSeconds int `json:"forSeconds,omitempty"`
+}
+
+// SecurityEventFilter returns the events a security events rule counts.
+func (p AlertRuleParams) SecurityEventFilter(now time.Time) SecurityEventFilter {
+	from := now.Add(-time.Duration(p.WindowMinutes) * time.Minute)
+	filter := SecurityEventFilter{SourceID: p.SourceID, Search: p.Match, From: &from}
+	if p.SecuritySeverity != "" {
+		filter.Severities = p.SecuritySeverity.AtLeast()
+	}
+	return filter
+}
+
+// hasSecurityEventParams reports the parameters of a security events rule.
+func hasSecurityEventParams(p AlertRuleParams) bool {
+	return p.SecuritySeverity != "" || p.Match != "" || p.MinEvents != 0 || p.WindowMinutes != 0
+}
+
+// hasOtherParams reports the parameters no security rule takes.
+func hasOtherParams(p AlertRuleParams) bool {
+	return p.Metric != "" || len(p.Labels) > 0 || p.Operator != "" || p.Threshold != nil || p.ContainerID != nil || len(p.States) > 0 ||
+		p.UnitPattern != "" || p.Collector != "" || hasVulnParams(p)
 }
 
 // AlertVulnSeverities lists the minimum severities a vulnerabilities rule
@@ -207,7 +251,32 @@ func (r AlertRule) Validate() error {
 	if p.ForSeconds < 0 || p.ForSeconds > MaxAlertDuration {
 		return invalidRule("forSeconds must be 0 to %d", MaxAlertDuration)
 	}
+	if r.Type != AlertRuleSecuritySource && r.Type != AlertRuleSecurityEvents && (p.SourceID != nil || hasSecurityEventParams(p)) {
+		return invalidRule("sourceId, securitySeverity, match, minEvents and windowMinutes belong to the security rules")
+	}
 	switch r.Type {
+	case AlertRuleSecuritySource:
+		if hasOtherParams(p) || hasSecurityEventParams(p) {
+			return invalidRule("a security source rule takes sourceId and forSeconds only")
+		}
+		return nil
+	case AlertRuleSecurityEvents:
+		if hasOtherParams(p) || p.ForSeconds != 0 {
+			return invalidRule("a security events rule takes sourceId, securitySeverity, match, minEvents and windowMinutes only")
+		}
+		if p.SecuritySeverity != "" && (p.SecuritySeverity == SeverityNone || !slices.Contains(SecuritySeverities, p.SecuritySeverity)) {
+			return invalidRule("securitySeverity must be critical, high, medium, low or info")
+		}
+		if p.Match != "" && !printable(p.Match, maxSecuritySearchBytes) {
+			return invalidRule("match must be at most %d bytes without control characters", maxSecuritySearchBytes)
+		}
+		if p.MinEvents < 1 || p.MinEvents > MaxSecurityRuleEvents {
+			return invalidRule("minEvents must be 1 to %d", MaxSecurityRuleEvents)
+		}
+		if p.WindowMinutes < MinSecurityRuleWindow || p.WindowMinutes > MaxSecurityRuleWindow {
+			return invalidRule("windowMinutes must be %d to %d", MinSecurityRuleWindow, MaxSecurityRuleWindow)
+		}
+		return nil
 	case AlertRuleHostMetric:
 		if p.ContainerID != nil || len(p.States) > 0 || p.UnitPattern != "" || p.Collector != "" || hasVulnParams(p) {
 			return invalidRule("a host metric rule takes metric, labels, operator, threshold and forSeconds only")
@@ -272,7 +341,7 @@ func (r AlertRule) Validate() error {
 		}
 		return nil
 	default:
-		return invalidRule("type must be host_metric, container_metric, container_state, unit_failed, collector, vulnerabilities or backup")
+		return invalidRule("type must be host_metric, container_metric, container_state, unit_failed, collector, vulnerabilities, backup, security_source or security_events")
 	}
 }
 
@@ -350,6 +419,10 @@ const (
 	AlertTargetVulnerabilities AlertTargetKind = "vulnerabilities"
 	// AlertTargetBackup is the backups of the machine.
 	AlertTargetBackup AlertTargetKind = "backup"
+	// AlertTargetSecuritySource is a security source, and
+	// AlertTargetSecurityEvents the events of one or every source.
+	AlertTargetSecuritySource AlertTargetKind = "security_source"
+	AlertTargetSecurityEvents AlertTargetKind = "security_events"
 )
 
 // AlertTarget describes the target of an alert for display and links.
@@ -361,6 +434,8 @@ type AlertTarget struct {
 	ContainerName string            `json:"containerName,omitempty"`
 	Unit          string            `json:"unit,omitempty"`
 	Collector     string            `json:"collector,omitempty"`
+	SourceID      *uuid.UUID        `json:"sourceId,omitempty"`
+	SourceName    string            `json:"sourceName,omitempty"`
 }
 
 // Alert is one firing of a rule on one target. RuleName, RuleType and
@@ -456,6 +531,12 @@ type AlertSnapshot struct {
 	BackupKnown         bool
 	BackupAgeHours      float64
 	BackupLastRunFailed bool
+	// SecurityKnown is false when the security sources could not be read.
+	// SecurityEventCounts gives, for each security events rule, the events
+	// it counts; a rule left out is frozen.
+	SecurityKnown       bool
+	SecuritySources     []SecuritySource
+	SecurityEventCounts map[uuid.UUID]int
 }
 
 // BackupAlertStatus is what a backup rule watches.
@@ -600,16 +681,37 @@ func EvaluateAlerts(rules []AlertRule, snapshot AlertSnapshot, open []Alert, sta
 
 func engineKey(ruleID uuid.UUID, targetKey string) string { return ruleID.String() + "|" + targetKey }
 
-// targetGone reports a container or unit that left the inventory: its
-// alerts are resolved at once, without waiting for the missing data grace.
+// targetGone reports a container or unit that left the inventory, or a
+// security source deleted or disabled: its alerts are resolved at once,
+// without waiting for the missing data grace.
 func targetGone(target AlertTarget, snapshot AlertSnapshot) bool {
 	switch target.Kind {
 	case AlertTargetContainer:
 		return target.ContainerID == nil || !slices.ContainsFunc(snapshot.Containers, func(c Container) bool { return c.ID == *target.ContainerID })
 	case AlertTargetUnit:
 		return !slices.ContainsFunc(snapshot.Units, func(u SystemUnit) bool { return u.Name == target.Unit })
+	case AlertTargetSecuritySource, AlertTargetSecurityEvents:
+		return len(enabledSources(snapshot.SecuritySources, target.SourceID)) == 0
 	}
 	return false
+}
+
+// enabledSources returns the enabled sources, or the one of id.
+func enabledSources(sources []SecuritySource, id *uuid.UUID) []SecuritySource {
+	var enabled []SecuritySource
+	for _, source := range sources {
+		if source.Enabled && (id == nil || source.ID == *id) {
+			enabled = append(enabled, source)
+		}
+	}
+	return enabled
+}
+
+// CountsSecurityEvents reports whether a rule counts events that one of the
+// sources can give now.
+func (r AlertRule) CountsSecurityEvents(sources []SecuritySource) bool {
+	return r.Enabled && r.Type == AlertRuleSecurityEvents && slices.ContainsFunc(enabledSources(sources, r.Params.SourceID),
+		func(source SecuritySource) bool { return source.ReadsAlerts() && source.Status() == SourceOK })
 }
 
 // observe lists the targets of a rule; known is false when the source of
@@ -704,6 +806,41 @@ func observe(rule AlertRule, snapshot AlertSnapshot) (observations []observation
 			key: "backup", target: AlertTarget{Kind: AlertTargetBackup},
 			holds: snapshot.BackupLastRunFailed || snapshot.BackupAgeHours > threshold,
 			value: &age, threshold: &threshold, observed: observed,
+		}}, true
+	case AlertRuleSecuritySource:
+		if !snapshot.SecurityKnown {
+			return nil, false
+		}
+		for _, source := range enabledSources(snapshot.SecuritySources, p.SourceID) {
+			id := source.ID
+			observations = append(observations, observation{
+				key:    "security_source:" + id.String(),
+				target: AlertTarget{Kind: AlertTargetSecuritySource, SourceID: &id, SourceName: source.Name},
+				holds:  source.Status() == SourceFailing, observed: string(source.LastError),
+			})
+		}
+		return observations, true
+	case AlertRuleSecurityEvents:
+		if !snapshot.SecurityKnown {
+			return nil, false
+		}
+		sources := enabledSources(snapshot.SecuritySources, p.SourceID)
+		if len(sources) == 0 {
+			return nil, true
+		}
+		// The events of a source that cannot be read are not zero: the rule
+		// waits for a source that answers.
+		count, counted := snapshot.SecurityEventCounts[rule.ID]
+		if !counted {
+			return nil, false
+		}
+		target := AlertTarget{Kind: AlertTargetSecurityEvents, SourceID: p.SourceID}
+		if p.SourceID != nil {
+			target.SourceName = sources[0].Name
+		}
+		value, threshold := float64(count), float64(p.MinEvents)
+		return []observation{{
+			key: "security_events", target: target, holds: count >= p.MinEvents, value: &value, threshold: &threshold,
 		}}, true
 	case AlertRuleCollector:
 		status, ok := snapshot.Collectors[p.Collector]

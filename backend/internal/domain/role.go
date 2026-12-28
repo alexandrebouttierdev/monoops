@@ -44,6 +44,13 @@ const (
 	PermManageBackups Permission = "backups:manage"
 	// PermManageUpdates covers checking for a release and installing it.
 	PermManageUpdates Permission = "updates:manage"
+	// PermManageSecurity covers the security sources, their tests and the
+	// retention of their events: a source is an address the Manager
+	// connects to.
+	PermManageSecurity Permission = "security:manage"
+	// PermViewSecurityLogs covers the original JSON of a security event,
+	// which holds lines of logs.
+	PermViewSecurityLogs Permission = "security:logs"
 )
 
 // rolePermissions is the single source of the role policy.
@@ -51,13 +58,13 @@ var rolePermissions = map[Role]map[Permission]bool{
 	RoleViewer: {},
 	RoleOperator: {
 		PermOperateAlerts: true, PermScanVulnerabilities: true, PermManageServices: true, PermRunBackups: true,
-		PermManageContainers: true,
+		PermManageContainers: true, PermViewSecurityLogs: true,
 	},
 	RoleAdmin: {
 		PermManageSettings: true, PermManageUsers: true, PermManagePower: true, PermViewAudit: true,
 		PermOperateAlerts: true, PermManageAlerts: true, PermScanVulnerabilities: true, PermManageServices: true,
 		PermRunBackups: true, PermManageBackups: true, PermManageContainers: true, PermManageSystem: true,
-		PermManageUpdates: true,
+		PermManageUpdates: true, PermManageSecurity: true, PermViewSecurityLogs: true,
 	},
 }
 

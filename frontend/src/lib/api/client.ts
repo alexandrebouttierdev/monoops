@@ -114,7 +114,18 @@ export const errorMessages: Record<string, string> = {
   TOO_MANY_SILENCES: 'Nombre maximal de silences en vigueur atteint (100).',
   TOO_MANY_CHANNELS: 'Nombre maximal de canaux de notification atteint (20).',
   SECRETS_UNAVAILABLE:
-    'Secrets indisponibles : la clé du coffre est absente. Les canaux sans secret restent utilisables.',
+    'Secrets indisponibles : la clé du coffre est absente. Ce qui n’a pas de secret reste utilisable.',
+  SECURITY_UNAVAILABLE:
+    "Module Sécurité indisponible : la base de données du Manager n'est pas accessible.",
+  SECURITY_FAILED: "Le module Sécurité n'a pas pu être lu ou modifié.",
+  PLAIN_HTTP_NOT_CONFIRMED:
+    'Cette adresse est en HTTP hors de cette machine : confirmez que le secret peut circuler en clair.',
+  SOURCE_SECRET_REQUIRED:
+    "Saisissez à nouveau le secret : il ne suit pas un changement d'adresse, d'accès, d'identifiant ou de certificat.",
+  TOO_MANY_SOURCES: 'Nombre maximal de sources de sécurité atteint (20).',
+  SOURCE_EXISTS:
+    'Une autre source lit déjà cette adresse : modifiez-la, sinon chaque décision serait comptée deux fois.',
+  SOURCE_TEST_RUNNING: 'Un test de source est déjà en cours. Réessayez dans quelques secondes.',
   NOTIFICATION_FAILED: "L'envoi de test a échoué : voir la dernière erreur du canal.",
   SCAN_IN_PROGRESS: 'Une analyse est déjà en cours.',
   SCAN_RATE_LIMITED: 'Une analyse manuelle a été lancée il y a moins de 5 minutes.',

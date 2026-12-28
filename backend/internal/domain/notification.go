@@ -702,6 +702,10 @@ func renderNotification(n Notification, now time.Time) string {
 		parts = append(parts, "dernière sauvegarde en échec")
 	case a.Target.Kind == AlertTargetBackup && a.Value != nil:
 		parts = append(parts, "dernier succès il y a "+frenchNumber(*a.Value)+" h")
+	case a.Target.Kind == AlertTargetSecurityEvents && a.Value != nil && a.Threshold != nil:
+		parts = append(parts, frenchNumber(*a.Value)+" événements, seuil "+frenchNumber(*a.Threshold))
+	case a.Target.Kind == AlertTargetSecuritySource && a.Observed != "":
+		parts = append(parts, sourceErrorText(SourceErrorCode(a.Observed)))
 	case a.Value != nil:
 		value := "valeur " + frenchNumber(*a.Value)
 		if a.Threshold != nil {
@@ -726,6 +730,27 @@ func renderNotification(n Notification, now time.Time) string {
 	return eventLabels[n.Event] + " · " + severityLabels[a.Severity] + " · " + a.RuleName + "\n" + strings.Join(parts, " · ")
 }
 
+var sourceErrorTexts = map[SourceErrorCode]string{
+	SourceErrUnknownHost:    "nom introuvable",
+	SourceErrAddressRefused: "adresse refusée",
+	SourceErrConnection:     "connexion impossible",
+	SourceErrTimeout:        "aucune réponse",
+	SourceErrTLS:            "certificat refusé",
+	SourceErrRedirect:       "redirection refusée",
+	SourceErrAuthentication: "identifiants refusés",
+	SourceErrForbidden:      "accès refusé",
+	SourceErrHTTPStatus:     "réponse en erreur",
+	SourceErrInvalidAnswer:  "réponse inattendue",
+	SourceErrSecrets:        "secret illisible",
+}
+
+func sourceErrorText(code SourceErrorCode) string {
+	if text, ok := sourceErrorTexts[code]; ok {
+		return text
+	}
+	return "état " + string(code)
+}
+
 func describeTarget(t AlertTarget) string {
 	var text string
 	switch t.Kind {
@@ -742,6 +767,13 @@ func describeTarget(t AlertTarget) string {
 		return "Paquets de la machine"
 	case AlertTargetBackup:
 		return "Sauvegardes"
+	case AlertTargetSecuritySource:
+		return "Source de sécurité " + t.SourceName
+	case AlertTargetSecurityEvents:
+		if t.SourceName != "" {
+			return "Événements de sécurité de " + t.SourceName
+		}
+		return "Événements de sécurité"
 	case AlertTargetCollector:
 		label, ok := collectorLabels[t.Collector]
 		if !ok {

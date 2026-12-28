@@ -70,6 +70,11 @@ func VulnerabilityScanIntervalHours(v int) predicate.AppSetting {
 	return predicate.AppSetting(sql.FieldEQ(FieldVulnerabilityScanIntervalHours, v))
 }
 
+// SecurityRetentionDays applies equality check predicate on the "security_retention_days" field. It's identical to SecurityRetentionDaysEQ.
+func SecurityRetentionDays(v int) predicate.AppSetting {
+	return predicate.AppSetting(sql.FieldEQ(FieldSecurityRetentionDays, v))
+}
+
 // UpdatedAt applies equality check predicate on the "updated_at" field. It's identical to UpdatedAtEQ.
 func UpdatedAt(v time.Time) predicate.AppSetting {
 	return predicate.AppSetting(sql.FieldEQ(FieldUpdatedAt, v))
@@ -238,6 +243,56 @@ func VulnerabilityScanIntervalHoursIsNil() predicate.AppSetting {
 // VulnerabilityScanIntervalHoursNotNil applies the NotNil predicate on the "vulnerability_scan_interval_hours" field.
 func VulnerabilityScanIntervalHoursNotNil() predicate.AppSetting {
 	return predicate.AppSetting(sql.FieldNotNull(FieldVulnerabilityScanIntervalHours))
+}
+
+// SecurityRetentionDaysEQ applies the EQ predicate on the "security_retention_days" field.
+func SecurityRetentionDaysEQ(v int) predicate.AppSetting {
+	return predicate.AppSetting(sql.FieldEQ(FieldSecurityRetentionDays, v))
+}
+
+// SecurityRetentionDaysNEQ applies the NEQ predicate on the "security_retention_days" field.
+func SecurityRetentionDaysNEQ(v int) predicate.AppSetting {
+	return predicate.AppSetting(sql.FieldNEQ(FieldSecurityRetentionDays, v))
+}
+
+// SecurityRetentionDaysIn applies the In predicate on the "security_retention_days" field.
+func SecurityRetentionDaysIn(vs ...int) predicate.AppSetting {
+	return predicate.AppSetting(sql.FieldIn(FieldSecurityRetentionDays, vs...))
+}
+
+// SecurityRetentionDaysNotIn applies the NotIn predicate on the "security_retention_days" field.
+func SecurityRetentionDaysNotIn(vs ...int) predicate.AppSetting {
+	return predicate.AppSetting(sql.FieldNotIn(FieldSecurityRetentionDays, vs...))
+}
+
+// SecurityRetentionDaysGT applies the GT predicate on the "security_retention_days" field.
+func SecurityRetentionDaysGT(v int) predicate.AppSetting {
+	return predicate.AppSetting(sql.FieldGT(FieldSecurityRetentionDays, v))
+}
+
+// SecurityRetentionDaysGTE applies the GTE predicate on the "security_retention_days" field.
+func SecurityRetentionDaysGTE(v int) predicate.AppSetting {
+	return predicate.AppSetting(sql.FieldGTE(FieldSecurityRetentionDays, v))
+}
+
+// SecurityRetentionDaysLT applies the LT predicate on the "security_retention_days" field.
+func SecurityRetentionDaysLT(v int) predicate.AppSetting {
+	return predicate.AppSetting(sql.FieldLT(FieldSecurityRetentionDays, v))
+}
+
+// SecurityRetentionDaysLTE applies the LTE predicate on the "security_retention_days" field.
+func SecurityRetentionDaysLTE(v int) predicate.AppSetting {
+	return predicate.AppSetting(sql.FieldLTE(FieldSecurityRetentionDays, v))
+}
+
+// SecurityRetentionDaysIsNil applies the IsNil predicate on the "security_retention_days" field.
+func SecurityRetentionDaysIsNil() predicate.AppSetting {
+	return predicate.AppSetting(sql.FieldIsNull(FieldSecurityRetentionDays))
+}
+
+// SecurityRetentionDaysNotNil applies the NotNil predicate on the "security_retention_days" field.
+func SecurityRetentionDaysNotNil() predicate.AppSetting {
+	return predicate.AppSetting(sql.FieldNotNull(FieldSecurityRetentionDays))
 }
 
 // UpdatedAtEQ applies the EQ predicate on the "updated_at" field.

@@ -48,6 +48,8 @@ type Tx struct {
 	RecoveryCode *RecoveryCodeClient
 	// SecurityPolicy is the client for interacting with the SecurityPolicy builders.
 	SecurityPolicy *SecurityPolicyClient
+	// SecuritySource is the client for interacting with the SecuritySource builders.
+	SecuritySource *SecuritySourceClient
 	// Session is the client for interacting with the Session builders.
 	Session *SessionClient
 	// TotpSecret is the client for interacting with the TotpSecret builders.
@@ -209,6 +211,7 @@ func (tx *Tx) init() {
 	tx.NotificationChannel = NewNotificationChannelClient(tx.config)
 	tx.RecoveryCode = NewRecoveryCodeClient(tx.config)
 	tx.SecurityPolicy = NewSecurityPolicyClient(tx.config)
+	tx.SecuritySource = NewSecuritySourceClient(tx.config)
 	tx.Session = NewSessionClient(tx.config)
 	tx.TotpSecret = NewTotpSecretClient(tx.config)
 	tx.User = NewUserClient(tx.config)

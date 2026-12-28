@@ -16,13 +16,14 @@ Backend Go
   |-- Service de planification et rétention
   |-- Adaptateur Docker : API locale via proxy en liste blanche
   |-- Adaptateur Ent / SQLite
+  |-- Adaptateur CrowdSec : LAPI en lecture seule, si une source est configurée
           |
           +---- Unix socket local ---- Docker Engine
           |
           +---- Fichier SQLite local (/var/lib/monoops)
 ```
 
-Le périmètre est un hôte Linux unique : celui qui exécute le Manager. Aucun collecteur, transport ou modèle n'est conçu pour un hôte distant.
+Le périmètre est un hôte Linux unique : celui qui exécute le Manager. Aucun collecteur, transport ou modèle n'est conçu pour un hôte distant. Une seule exception, décidée en D-16 (SPEC_ADMINISTRATION.md § 10) : le module Sécurité lit des *événements de sécurité* chez l'outil qui les tient, même sur un autre équipement ; ni métrique, ni agent.
 
 ## 2. Stack et responsabilités
 
@@ -51,7 +52,7 @@ Chi reste exclusivement dans Delivery/HTTP. Ent reste dans les adaptateurs de pe
 - `domain/` : objets et règles métier pour l'hôte, les conteneurs, les mesures et événements.
 - `usecase/` : orchestration des lectures, collectes, historiques et paramètres.
 - `ports/` : interfaces minimales pour les collecteurs, repositories et horloge si nécessaire.
-- `adapters/` : Linux, API Docker, SQLite/Ent, système de fichiers, `systemd-logind`, `systemd-hostnamed`, `-timedated` et `-localed` (préférences système, D-6) et gestionnaire systemd (D-Bus, en lecture pour ce dernier), journal système (`journalctl`), coffre de secrets et QR code.
+- `adapters/` : Linux, API Docker, SQLite/Ent, système de fichiers, `systemd-logind`, `systemd-hostnamed`, `-timedated` et `-localed` (préférences système, D-6) et gestionnaire systemd (D-Bus, en lecture pour ce dernier), journal système (`journalctl`), LAPI de CrowdSec, coffre de secrets et QR code.
 - `delivery/http/` : handlers Chi, DTO, middleware et validation HTTP.
 - `cmd/manager/` : composition des dépendances et cycle de vie du processus.
 - `cmd/updater/` et `internal/updater/` : `monoops-updater`, programme root lancé par `monoops-update.service` (SPEC_ADMINISTRATION.md § 8 quater). Il partage avec le Manager les paquets `internal/updatejob` (demande et progression échangées par fichiers), `internal/releasesign` (signature) et `internal/adapters/githubrelease`.
@@ -85,6 +86,7 @@ En cas d'indisponibilité du démon, conserver le dernier inventaire connu comme
 - Les scans de vulnérabilités (module V, SPEC_ADMINISTRATION.md § 8 ter) sont exécutés par une goroutine détenue par `VulnerabilityUsecase.Run`, qui exécute aussi les scans manuels (un seul à la fois, verrou du usecase) : premier scan 2 min après le démarrage s'il n'existe aucun scan réussi, puis à l'intervalle (24 h par défaut, `vulnerability_scan_interval_hours`), nouvel essai unique 15 min après un échec. Un scan : l'adaptateur `packages` lit `os-release` et la base dpkg ou apk, l'adaptateur `vulnscan` écrit l'inventaire au format JSON de Syft, démarre `monoops-vulnscan.service` par D-Bus et attend la fin de son job de démarrage (16 min au plus), puis décode le résultat de Grype ; la fonction pure `MergeScanResult` du domaine calcule les constats nouveaux, retrouvés et disparus, écrits en une transaction. Un scan resté en cours à l'arrêt est marqué `interrupted` ; l'historique est purgé toutes les heures (180 jours).
 - Les notifications (phase 4B) sont envoyées par une goroutine détenue par `NotificationUsecase.Run`, arrêtée avant la fermeture de la base. Après chaque évaluation, l'`AlertUsecase` dépose les déclenchements et les résolutions dans une file bornée (1 000), sans jamais attendre. Toutes les 5 s, le répartiteur route les transitions vers les canaux (sévérité, silences), ajoute une fois par minute les renotifications dues, puis envoie en parallèle la file de chaque canal libre (un message par minute et par canal), 10 s au plus par envoi, et attend ces envois avant le tour suivant. Les fonctions de routage, de regroupement, de rédaction des messages et de signature du webhook sont pures (domaine) ; l'adaptateur `notify` porte les six canaux derrière le port `Notifier`. L'état du répartiteur (files, dernier envoi et dernière renotification par canal) est en mémoire ; `alerts.last_notified_at` espace les renotifications après un redémarrage. Les silences terminés sont purgés toutes les heures.
 - La dernière release de MonoOps (SPEC_ADMINISTRATION.md § 8 quater) est lue par une goroutine détenue par `UpdateUsecase.Run`, arrêtée avant la fermeture de la base (5 s au plus) : une minute après le démarrage, puis toutes les 24 h, 12 s au plus par lecture, résultat gardé en mémoire. La même goroutine relit toutes les 5 s le fichier de progression de `monoops-updater`, pour inscrire à l'audit le résultat d'une mise à jour, y compris après le redémarrage du Manager.
+- Les sources de sécurité (SECURITY_MODULE.md) sont lues par `SecuritySourceUsecase.Run`, arrêté avant la fermeture de la base : une goroutine par source activée, créée, remplacée ou arrêtée à chaque modification, si bien qu'une source en panne n'en gêne pas une autre. Sans source, aucune goroutine de lecture ni requête. Un cycle (60 s par défaut, 30 s à 1 h ; 90 s au plus) lit les 100 dernières alertes créées, puis 1 000 et 5 000 tant qu'aucune n'est déjà connue, et les écrit ensemble : une lecture interrompue ne laisse pas de trou. Les décisions en vigueur sont relues en entier. Après des échecs répétés, l'attente double jusqu'à 5 min. L'adaptateur `crowdsec` n'émet que la connexion et des `GET`, contrôle l'adresse IP au moment de la connexion et borne les réponses (64 Mio) ; la traduction vers le modèle commun y est faite, le reste ne connaît que `SecurityEvent` et `SecurityDecision`. Un autre outil demandera un adaptateur et une source, sans changer les écrans communs, les règles ni le stockage.
 - L'état des collecteurs est tenu en mémoire par le usecase (`starting`, `ok`, `stale`, `unavailable`) et n'est pas persisté.
 - La purge est paginée/par lots afin de limiter la durée de chaque écriture SQLite : la connexion unique est partagée avec les collecteurs et l'API.
 - Toute goroutine a un propriétaire, une stratégie d'arrêt et des timeouts.

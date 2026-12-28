@@ -95,6 +95,7 @@ var (
 		{Name: "singleton_key", Type: field.TypeString, Unique: true},
 		{Name: "metrics_retention_days", Type: field.TypeInt, Nullable: true},
 		{Name: "vulnerability_scan_interval_hours", Type: field.TypeInt, Nullable: true},
+		{Name: "security_retention_days", Type: field.TypeInt, Nullable: true},
 		{Name: "updated_at", Type: field.TypeTime},
 	}
 	// AppSettingsTable holds the schema information for the "app_settings" table.
@@ -380,6 +381,28 @@ var (
 		Columns:    SecurityPoliciesColumns,
 		PrimaryKey: []*schema.Column{SecurityPoliciesColumns[0]},
 	}
+	// SecuritySourcesColumns holds the columns for the "security_sources" table.
+	SecuritySourcesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeUUID},
+		{Name: "name", Type: field.TypeString},
+		{Name: "type", Type: field.TypeString},
+		{Name: "enabled", Type: field.TypeBool, Default: true},
+		{Name: "settings", Type: field.TypeString, Size: 2147483647, Default: "{}"},
+		{Name: "secret", Type: field.TypeString, Size: 2147483647},
+		{Name: "last_success_at", Type: field.TypeTime, Nullable: true},
+		{Name: "failing_since", Type: field.TypeTime, Nullable: true},
+		{Name: "last_error", Type: field.TypeString, Nullable: true},
+		{Name: "last_error_status", Type: field.TypeInt, Nullable: true},
+		{Name: "decisions_truncated", Type: field.TypeBool, Default: false},
+		{Name: "created_at", Type: field.TypeTime},
+		{Name: "updated_at", Type: field.TypeTime},
+	}
+	// SecuritySourcesTable holds the schema information for the "security_sources" table.
+	SecuritySourcesTable = &schema.Table{
+		Name:       "security_sources",
+		Columns:    SecuritySourcesColumns,
+		PrimaryKey: []*schema.Column{SecuritySourcesColumns[0]},
+	}
 	// SessionsColumns holds the columns for the "sessions" table.
 	SessionsColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeUUID},
@@ -533,6 +556,7 @@ var (
 		NotificationChannelsTable,
 		RecoveryCodesTable,
 		SecurityPoliciesTable,
+		SecuritySourcesTable,
 		SessionsTable,
 		TotpSecretsTable,
 		UsersTable,

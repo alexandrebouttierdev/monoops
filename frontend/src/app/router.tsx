@@ -138,6 +138,48 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: '/security',
+        lazy: page(
+          () => import('../features/security/SecurityPage'),
+          (m) => m.SecurityPage,
+        ),
+      },
+      {
+        path: '/security/events',
+        lazy: page(
+          () => import('../features/security/SecurityEventsPage'),
+          (m) => m.SecurityEventsPage,
+        ),
+      },
+      {
+        path: '/security/crowdsec',
+        lazy: page(
+          () => import('../features/security/CrowdSecPage'),
+          (m) => m.CrowdSecPage,
+        ),
+      },
+      {
+        path: '/security/sources',
+        lazy: page(
+          () => import('../features/security/SecuritySourcesPage'),
+          (m) => m.SecuritySourcesPage,
+        ),
+      },
+      {
+        path: '/security/sources/new',
+        lazy: page(
+          () => import('../features/security/SecuritySourcePage'),
+          (m) => m.SecuritySourcePage,
+        ),
+      },
+      {
+        path: '/security/sources/:sourceID',
+        lazy: page(
+          () => import('../features/security/SecuritySourcePage'),
+          (m) => m.SecuritySourcePage,
+        ),
+      },
+      {
         path: '/settings',
         lazy: page(
           () => import('../features/settings/SettingsPage'),

@@ -21,6 +21,7 @@ describe('tokens', () => {
       'events:read',
       'services:read',
       'backups:read',
+      'security:read',
     ])
     expect(tokenScopeOptions('operator').filter((option) => option.action)).toEqual([
       { value: 'services:operate', label: 'Agir sur les services', action: true },

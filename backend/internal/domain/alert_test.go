@@ -452,3 +452,98 @@ func TestBackupRule(t *testing.T) {
 		t.Fatalf("resolved = %+v", resolved.Resolved)
 	}
 }
+
+func TestSecuritySourceRule(t *testing.T) {
+	rule := AlertRule{ID: uuid.New(), Name: "Source de sécurité injoignable", Type: AlertRuleSecuritySource, Severity: AlertWarning, Enabled: true,
+		Params: AlertRuleParams{ForSeconds: 600}}
+	if err := rule.Validate(); err != nil {
+		t.Fatalf("Validate() = %v", err)
+	}
+	source := SecuritySource{ID: uuid.New(), Name: "Passerelle", Enabled: true, SecuritySourceState: SecuritySourceState{FailingSince: &alertNow, LastError: SourceErrAuthentication}}
+	snapshot := func(sources ...SecuritySource) AlertSnapshot {
+		return AlertSnapshot{SecurityKnown: true, SecuritySources: sources}
+	}
+	first := EvaluateAlerts([]AlertRule{rule}, snapshot(source), nil, AlertEngineState{}, alertNow)
+	if len(first.Fired) != 0 {
+		t.Fatal("fired before its duration")
+	}
+	later := alertNow.Add(10 * time.Minute)
+	fired := EvaluateAlerts([]AlertRule{rule}, snapshot(source), nil, first.State, later)
+	if len(fired.Fired) != 1 || fired.Fired[0].Observed != "authentication" || *fired.Fired[0].Target.SourceID != source.ID {
+		t.Fatalf("fired = %+v", fired.Fired)
+	}
+	message := RenderNotification("nas", NotificationBatch{Notifications: []Notification{{Event: NotifyFiring, Alert: fired.Fired[0]}}}, later, 0)
+	if !strings.Contains(message.Body, "Source de sécurité Passerelle · identifiants refusés") {
+		t.Errorf("message = %q", message.Body)
+	}
+	if frozen := EvaluateAlerts([]AlertRule{rule}, AlertSnapshot{}, fired.Fired, fired.State, later); len(frozen.Resolved) != 0 {
+		t.Error("resolved while the sources are unknown")
+	}
+	disabled := source
+	disabled.Enabled = false
+	for name, sources := range map[string][]SecuritySource{"disabled": {disabled}, "deleted": nil} {
+		gone := EvaluateAlerts([]AlertRule{rule}, snapshot(sources...), fired.Fired, fired.State, later)
+		if len(gone.Resolved) != 1 || gone.Resolved[0].Resolution != ResolutionTargetGone {
+			t.Errorf("%s source: %+v", name, gone.Resolved)
+		}
+	}
+}
+
+func TestSecurityEventsRule(t *testing.T) {
+	id := uuid.New()
+	valid := AlertRuleParams{MinEvents: 20, WindowMinutes: 15}
+	rule := AlertRule{ID: uuid.New(), Name: "Événements nombreux", Type: AlertRuleSecurityEvents, Severity: AlertWarning, Enabled: true, Params: valid}
+	for name, change := range map[string]func(*AlertRuleParams){
+		"no number":          func(p *AlertRuleParams) { p.MinEvents = 0 },
+		"too many":           func(p *AlertRuleParams) { p.MinEvents = MaxSecurityRuleEvents + 1 },
+		"short window":       func(p *AlertRuleParams) { p.WindowMinutes = 4 },
+		"long window":        func(p *AlertRuleParams) { p.WindowMinutes = 1441 },
+		"unknown severity":   func(p *AlertRuleParams) { p.SecuritySeverity = "urgent" },
+		"no severity":        func(p *AlertRuleParams) { p.SecuritySeverity = SeverityNone },
+		"control characters": func(p *AlertRuleParams) { p.Match = "a\nb" },
+		"duration":           func(p *AlertRuleParams) { p.ForSeconds = 60 },
+		"metric":             func(p *AlertRuleParams) { p.Metric = "cpu.percent" },
+	} {
+		invalid := rule
+		change(&invalid.Params)
+		if err := invalid.Validate(); !errors.Is(err, ErrInvalidAlertRule) {
+			t.Errorf("%s: Validate() = %v", name, err)
+		}
+	}
+	rule.Params.SourceID, rule.Params.SecuritySeverity, rule.Params.Match = &id, SeverityHigh, "ssh"
+	if err := rule.Validate(); err != nil {
+		t.Fatalf("Validate() = %v", err)
+	}
+	filter := rule.Params.SecurityEventFilter(alertNow)
+	if *filter.SourceID != id || filter.Search != "ssh" || len(filter.Severities) != 2 || !filter.From.Equal(alertNow.Add(-15*time.Minute)) {
+		t.Fatalf("filter = %+v", filter)
+	}
+	collector := AlertRule{Name: "x", Type: AlertRuleCollector, Severity: AlertInfo, Params: AlertRuleParams{Collector: "docker", MinEvents: 3}}
+	if err := collector.Validate(); !errors.Is(err, ErrInvalidAlertRule) {
+		t.Errorf("minEvents on a collector rule: %v", err)
+	}
+	sources := []SecuritySource{{ID: id, Name: "Passerelle", Enabled: true}}
+	snapshot := AlertSnapshot{SecurityKnown: true, SecuritySources: sources, SecurityEventCounts: map[uuid.UUID]int{rule.ID: 20}}
+	fired := EvaluateAlerts([]AlertRule{rule}, snapshot, nil, AlertEngineState{}, alertNow)
+	if len(fired.Fired) != 1 || *fired.Fired[0].Value != 20 || *fired.Fired[0].Threshold != 20 || fired.Fired[0].Target.SourceName != "Passerelle" {
+		t.Fatalf("fired = %+v", fired.Fired)
+	}
+	message := RenderNotification("nas", NotificationBatch{Notifications: []Notification{{Event: NotifyFiring, Alert: fired.Fired[0]}}}, alertNow, 0)
+	if !strings.Contains(message.Body, "Événements de sécurité de Passerelle · 20 événements, seuil 20") {
+		t.Errorf("message = %q", message.Body)
+	}
+	// A source that stopped answering reports nothing: this is not a return
+	// to normal.
+	snapshot.SecurityEventCounts = nil
+	if frozen := EvaluateAlerts([]AlertRule{rule}, snapshot, fired.Fired, fired.State, alertNow.Add(time.Hour)); len(frozen.Resolved) != 0 {
+		t.Errorf("resolved without data: %+v", frozen.Resolved)
+	}
+	snapshot.SecurityEventCounts = map[uuid.UUID]int{rule.ID: 19}
+	if cleared := EvaluateAlerts([]AlertRule{rule}, snapshot, fired.Fired, fired.State, alertNow); len(cleared.Resolved) != 1 || cleared.Resolved[0].Resolution != ResolutionConditionCleared {
+		t.Errorf("cleared = %+v", cleared.Resolved)
+	}
+	snapshot.SecuritySources = nil
+	if gone := EvaluateAlerts([]AlertRule{rule}, snapshot, fired.Fired, fired.State, alertNow); len(gone.Resolved) != 1 || gone.Resolved[0].Resolution != ResolutionTargetGone {
+		t.Errorf("source deleted: %+v", gone.Resolved)
+	}
+}

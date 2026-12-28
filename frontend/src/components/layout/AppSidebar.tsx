@@ -3,6 +3,7 @@ import type { Ref } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useHost } from '../../hooks/useHost'
 import { useOpenAlerts } from '../../hooks/useOpenAlerts'
+import { useSecuritySources } from '../../hooks/useSecuritySources'
 import { useSession } from '../../hooks/useSession'
 import { cn } from '../../lib/cn'
 import { APP_VERSION } from '../../lib/version'
@@ -38,7 +39,7 @@ function SidebarLink({
   return (
     <NavLink
       to={item.to}
-      end={item.to === '/'}
+      end={item.exact}
       onClick={onNavigate}
       title={collapsed ? item.label : undefined}
       className={({ isActive }) =>
@@ -79,6 +80,7 @@ export function AppSidebar({
   const { host, online, osLabel } = useHost()
   const { canManageUsers } = useSession()
   const { activeCount, hasCritical } = useOpenAlerts()
+  const { hasCrowdSec } = useSecuritySources()
   const alerts = activeCount > 0 ? { count: activeCount, critical: hasCritical } : null
 
   return (
@@ -143,7 +145,7 @@ export function AppSidebar({
               <PanelLeftOpen className="h-4 w-4" />
             </button>
           )}
-          {navigationGroups({ canManageUsers }).map((group) => (
+          {navigationGroups({ canManageUsers, hasCrowdSec }).map((group) => (
             <div key={group.title}>
               <p className={cn('mb-1.5 px-2.5 text-xs text-text-muted', collapsed && 'lg:sr-only')}>
                 {group.title}

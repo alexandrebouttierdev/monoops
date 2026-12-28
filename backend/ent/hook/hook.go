@@ -224,6 +224,18 @@ func (f SecurityPolicyFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Val
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SecurityPolicyMutation", m)
 }
 
+// The SecuritySourceFunc type is an adapter to allow the use of ordinary
+// function as SecuritySource mutator.
+type SecuritySourceFunc func(context.Context, *ent.SecuritySourceMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f SecuritySourceFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.SecuritySourceMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.SecuritySourceMutation", m)
+}
+
 // The SessionFunc type is an adapter to allow the use of ordinary
 // function as Session mutator.
 type SessionFunc func(context.Context, *ent.SessionMutation) (ent.Value, error)

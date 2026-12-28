@@ -7,7 +7,7 @@ import { StateBar } from '../../components/ui/StateBar'
 import { StatusDot } from '../../components/ui/StatusDot'
 import { cn } from '../../lib/cn'
 import { formatCount } from '../../lib/format'
-import { PanelLink } from './PanelLink'
+import { PanelLink } from '../../components/ui/PanelLink'
 import { useContainersPanel } from './useContainersPanel'
 
 /** The state of the Docker containers: the split first, then each of them. */

@@ -19,6 +19,8 @@ function alert(overrides: Partial<Alert> = {}): Alert {
       containerName: null,
       unit: null,
       collector: null,
+      sourceId: null,
+      sourceName: null,
     },
     value: 100,
     threshold: 85,

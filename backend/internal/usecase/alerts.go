@@ -75,8 +75,15 @@ type BackupStatusReader interface {
 	BackupAlertStatus(ctx context.Context) (status domain.BackupAlertStatus, known bool, err error)
 }
 
+// SecurityStatusReader gives the security sources and the events counted by
+// each security events rule (SecurityEventUsecase).
+type SecurityStatusReader interface {
+	SecurityAlertStatus(ctx context.Context, rules []domain.AlertRule, now time.Time) ([]domain.SecuritySource, map[uuid.UUID]int, error)
+}
+
 // AlertSources are the read-only views the engine evaluates.
-// Vulnerabilities and Backups may be nil: their rules then stay frozen.
+// Vulnerabilities, Backups and Security may be nil: their rules then stay
+// frozen.
 type AlertSources struct {
 	Metrics         AlertMetricsReader
 	Collectors      CollectorStatusReader
@@ -84,6 +91,7 @@ type AlertSources struct {
 	Retention       RetentionReader
 	Vulnerabilities VulnerabilityCountReader
 	Backups         BackupStatusReader
+	Security        SecurityStatusReader
 }
 
 // AlertUsecase evaluates the alert rules every 15 s on the data already
@@ -157,7 +165,7 @@ func (u *AlertUsecase) evaluate(ctx context.Context) {
 		return
 	}
 	now := u.now().UTC()
-	result := domain.EvaluateAlerts(rules, u.snapshot(ctx, now), open, u.state, now)
+	result := domain.EvaluateAlerts(rules, u.snapshot(ctx, rules, now), open, u.state, now)
 	if err := u.repo.ApplyAlertEvaluation(ctx, result.Fired, result.Resolved); err != nil {
 		u.logger.Warn("could not record the alerts", zap.Error(err))
 		return
@@ -209,7 +217,7 @@ func (u *AlertUsecase) markSilenced(ctx context.Context, alerts []domain.Alert) 
 
 // snapshot reads every source; a source that cannot be read, or whose
 // collection is not current, freezes the rules that depend on it.
-func (u *AlertUsecase) snapshot(ctx context.Context, now time.Time) domain.AlertSnapshot {
+func (u *AlertUsecase) snapshot(ctx context.Context, rules []domain.AlertRule, now time.Time) domain.AlertSnapshot {
 	since := now.Add(-alertFreshness)
 	system, docker := u.sources.Collectors.Status()
 	inventory := u.sources.Units.Inventory()
@@ -253,6 +261,14 @@ func (u *AlertUsecase) snapshot(ctx context.Context, now time.Time) domain.Alert
 			snapshot.BackupKnown = true
 			snapshot.BackupAgeHours = max(0, u.now().Sub(status.Reference).Hours())
 			snapshot.BackupLastRunFailed = status.LastRunFailed
+		}
+	}
+	if u.sources.Security != nil {
+		sources, counts, err := u.sources.Security.SecurityAlertStatus(ctx, rules, now)
+		if err != nil {
+			u.logger.Warn("alerts: could not read the security events", zap.Error(err))
+		} else {
+			snapshot.SecurityKnown, snapshot.SecuritySources, snapshot.SecurityEventCounts = true, sources, counts
 		}
 	}
 	return snapshot

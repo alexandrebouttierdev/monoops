@@ -4,7 +4,7 @@ import { Panel } from '../../components/ui/Panel'
 import { SegmentedTabs } from '../../components/ui/SegmentedTabs'
 import type { BadgeTone } from '../../components/ui/Badge'
 import { cn } from '../../lib/cn'
-import { PanelLink } from './PanelLink'
+import { PanelLink } from '../../components/ui/PanelLink'
 import { activityFilters, useActivityPanel } from './useActivityPanel'
 
 const toneText: Record<BadgeTone, string> = {

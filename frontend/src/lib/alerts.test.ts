@@ -39,6 +39,8 @@ function alert(overrides: Partial<Alert> = {}): Alert {
       containerName: null,
       unit: null,
       collector: null,
+      sourceId: null,
+      sourceName: null,
     },
     value: 91.5,
     threshold: 85,
@@ -443,5 +445,83 @@ describe('backup alert rule', () => {
     expect(alertValueText(late)).toBe('Dernier succès il y a 30,5 h (seuil 26 h)')
     expect(alertValueText({ ...late, observed: 'failed' })).toBe('Dernière sauvegarde en échec')
     expect(alertLink(late)).toEqual({ to: '/backups', label: 'Voir les sauvegardes' })
+  })
+})
+
+describe('security rules', () => {
+  it('describes a rule and what it covers', () => {
+    expect(describeRule(rule({ type: 'security_source', params: { forSeconds: 600 } }))).toBe(
+      'Une source de sécurité est en erreur pendant 10 min',
+    )
+    expect(
+      describeRule(
+        rule({
+          type: 'security_events',
+          params: {
+            minEvents: 20,
+            windowMinutes: 15,
+            securitySeverity: 'high',
+            match: 'ssh',
+            sourceId: 's',
+            forSeconds: 0,
+          },
+        }),
+      ),
+    ).toBe(
+      '20 événements ou plus en 15 min (sévérité élevée et plus grave, contenant « ssh », une seule source)',
+    )
+  })
+
+  it('sends only the parameters of the type, and reads them back', () => {
+    const values = {
+      ...emptyRuleValues,
+      name: 'SSH',
+      type: 'security_events' as const,
+      match: ' ssh ',
+      minEvents: '5',
+      windowMinutes: '10',
+    }
+    const input = alertRuleInput(values)
+    expect(input.params).toEqual({ minEvents: 5, windowMinutes: 10, match: 'ssh', forSeconds: 0 })
+    expect(ruleToValues(rule({ ...input }))).toMatchObject({
+      match: 'ssh',
+      minEvents: '5',
+      windowMinutes: '10',
+      sourceId: '',
+      securitySeverity: '',
+    })
+    expect(
+      alertRuleInput({ ...values, type: 'security_source', sourceId: 's', forMinutes: '10' })
+        .params,
+    ).toEqual({ sourceId: 's', forSeconds: 600 })
+  })
+
+  it('names the source, the cause and where to look', () => {
+    const target = {
+      ...alert().target,
+      labels: {},
+      metric: null,
+      sourceId: 's',
+      sourceName: 'LAPI',
+    }
+    const source = alert({
+      ruleType: 'security_source',
+      target: { ...target, kind: 'security_source' },
+      value: null,
+      threshold: null,
+      observed: 'authentication',
+    })
+    expect(describeTarget(source)).toBe('LAPI')
+    expect(alertValueText(source)).toBe('Identifiants refusés')
+    expect(alertLink(source)?.to).toBe('/security/sources')
+    const events = alert({
+      ruleType: 'security_events',
+      target: { ...target, kind: 'security_events', sourceId: null, sourceName: null },
+      value: 34,
+      threshold: 20,
+    })
+    expect(describeTarget(events)).toBe('Toutes les sources de sécurité')
+    expect(alertValueText(events)).toBe('34 événements (seuil 20)')
+    expect(alertLink(events)?.to).toBe('/security/events')
   })
 })

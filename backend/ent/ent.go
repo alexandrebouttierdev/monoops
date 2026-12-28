@@ -24,6 +24,7 @@ import (
 	"monoops/backend/ent/notificationchannel"
 	"monoops/backend/ent/recoverycode"
 	"monoops/backend/ent/securitypolicy"
+	"monoops/backend/ent/securitysource"
 	"monoops/backend/ent/session"
 	"monoops/backend/ent/totpsecret"
 	"monoops/backend/ent/user"
@@ -114,6 +115,7 @@ func checkColumn(t, c string) error {
 			notificationchannel.Table:  notificationchannel.ValidColumn,
 			recoverycode.Table:         recoverycode.ValidColumn,
 			securitypolicy.Table:       securitypolicy.ValidColumn,
+			securitysource.Table:       securitysource.ValidColumn,
 			session.Table:              session.ValidColumn,
 			totpsecret.Table:           totpsecret.ValidColumn,
 			user.Table:                 user.ValidColumn,

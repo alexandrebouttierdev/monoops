@@ -33,7 +33,13 @@ type alertRuleParamsDTO struct {
 	FixableOnly  bool   `json:"fixableOnly,omitempty"`
 	// MaxAgeHours: backup rule.
 	MaxAgeHours int `json:"maxAgeHours,omitempty"`
-	ForSeconds  int `json:"forSeconds"`
+	// SourceID: security rules. The four others: security events rule.
+	SourceID         *string `json:"sourceId,omitempty"`
+	SecuritySeverity string  `json:"securitySeverity,omitempty"`
+	Match            string  `json:"match,omitempty"`
+	MinEvents        int     `json:"minEvents,omitempty"`
+	WindowMinutes    int     `json:"windowMinutes,omitempty"`
+	ForSeconds       int     `json:"forSeconds"`
 }
 
 type alertRuleDTO struct {
@@ -64,6 +70,8 @@ type alertTargetDTO struct {
 	ContainerName *string           `json:"containerName"`
 	Unit          *string           `json:"unit"`
 	Collector     *string           `json:"collector"`
+	SourceID      *string           `json:"sourceId"`
+	SourceName    *string           `json:"sourceName"`
 }
 
 type alertDTO struct {
@@ -110,10 +118,13 @@ func toAlertRuleDTO(rule domain.AlertRule) alertRuleDTO {
 		Metric: p.Metric, Labels: p.Labels, Operator: string(p.Operator), Threshold: p.Threshold,
 		States: p.States, UnitPattern: p.UnitPattern, Collector: p.Collector, ForSeconds: p.ForSeconds,
 		VulnSeverity: string(p.VulnSeverity), FixableOnly: p.FixableOnly, MaxAgeHours: p.MaxAgeHours,
+		SecuritySeverity: string(p.SecuritySeverity), Match: p.Match, MinEvents: p.MinEvents, WindowMinutes: p.WindowMinutes,
 	}
 	if p.ContainerID != nil {
-		id := p.ContainerID.String()
-		params.ContainerID = &id
+		params.ContainerID = optional(p.ContainerID.String())
+	}
+	if p.SourceID != nil {
+		params.SourceID = optional(p.SourceID.String())
 	}
 	return alertRuleDTO{
 		ID: rule.ID.String(), Name: rule.Name, Type: string(rule.Type), Severity: string(rule.Severity),
@@ -125,6 +136,10 @@ func toAlertDTO(alert domain.Alert) alertDTO {
 	target := alertTargetDTO{
 		Kind: string(alert.Target.Kind), Metric: optional(alert.Target.Metric), Labels: alert.Target.Labels,
 		ContainerName: optional(alert.Target.ContainerName), Unit: optional(alert.Target.Unit), Collector: optional(alert.Target.Collector),
+		SourceName: optional(alert.Target.SourceName),
+	}
+	if alert.Target.SourceID != nil {
+		target.SourceID = optional(alert.Target.SourceID.String())
 	}
 	if alert.Target.ContainerID != nil {
 		target.ContainerID = optional(alert.Target.ContainerID.String())
@@ -152,13 +167,20 @@ func alertRuleInput(request alertRuleRequest) (domain.AlertRule, bool) {
 		Metric: p.Metric, Labels: p.Labels, Operator: domain.AlertOperator(p.Operator), Threshold: p.Threshold,
 		States: p.States, UnitPattern: p.UnitPattern, Collector: p.Collector, ForSeconds: p.ForSeconds,
 		VulnSeverity: domain.VulnSeverity(p.VulnSeverity), FixableOnly: p.FixableOnly, MaxAgeHours: p.MaxAgeHours,
+		SecuritySeverity: domain.SecuritySeverity(p.SecuritySeverity), Match: p.Match, MinEvents: p.MinEvents, WindowMinutes: p.WindowMinutes,
 	}
-	if p.ContainerID != nil {
-		id, err := uuid.Parse(*p.ContainerID)
-		if err != nil || !lowercaseUUIDPattern.MatchString(*p.ContainerID) {
+	for _, reference := range []struct {
+		value       *string
+		destination **uuid.UUID
+	}{{p.ContainerID, &params.ContainerID}, {p.SourceID, &params.SourceID}} {
+		if reference.value == nil {
+			continue
+		}
+		id, err := uuid.Parse(*reference.value)
+		if err != nil || !lowercaseUUIDPattern.MatchString(*reference.value) {
 			return domain.AlertRule{}, false
 		}
-		params.ContainerID = &id
+		*reference.destination = &id
 	}
 	return domain.AlertRule{
 		Name: request.Name, Type: domain.AlertRuleType(request.Type), Severity: domain.AlertSeverity(request.Severity),
@@ -322,7 +344,7 @@ func decodeAlertRule(w http.ResponseWriter, r *http.Request) (domain.AlertRule, 
 	}
 	input, ok := alertRuleInput(request)
 	if !ok {
-		writeError(w, r, http.StatusBadRequest, "VALIDATION_ERROR", "enabled is required and containerId must be a lowercase UUID.")
+		writeError(w, r, http.StatusBadRequest, "VALIDATION_ERROR", "enabled is required; containerId and sourceId must be lowercase UUIDs.")
 		return domain.AlertRule{}, domain.User{}, false
 	}
 	actor, ok := sessionUser(r)

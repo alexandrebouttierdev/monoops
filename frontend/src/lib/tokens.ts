@@ -9,6 +9,7 @@ const scopeLabels: Record<TokenScope, string> = {
   'events:read': 'Événements',
   'services:read': 'Services système',
   'backups:read': 'Sauvegardes',
+  'security:read': 'Événements de sécurité',
   'services:operate': 'Agir sur les services',
   'containers:operate': 'Agir sur les conteneurs',
 }

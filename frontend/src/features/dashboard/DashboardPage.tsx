@@ -6,6 +6,7 @@ import { HealthHeader } from './HealthHeader'
 import { HistorySection } from './HistorySection'
 import { InterfacesSummary } from './InterfacesSummary'
 import { ResourceGauges } from './ResourceGauges'
+import { SecuritySection } from './SecuritySection'
 import { ServicesPanel } from './ServicesPanel'
 import { useDashboard } from './useDashboard'
 import { VulnerabilitiesSummary } from './VulnerabilitiesSummary'
@@ -34,6 +35,7 @@ export function DashboardPage() {
       <ResourceGauges />
       <HistorySection />
       <ContainersPanel />
+      <SecuritySection />
       <div className="grid gap-4 xl:grid-cols-12">
         <ActivityPanel className="xl:col-span-7" />
         <ServicesPanel className="xl:col-span-5" />

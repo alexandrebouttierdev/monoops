@@ -19,6 +19,11 @@ const base: AlertRuleValues = {
   fixableOnly: false,
   forMinutes: '5',
   maxAgeHours: '26',
+  sourceId: '',
+  securitySeverity: '',
+  match: '',
+  minEvents: '20',
+  windowMinutes: '15',
 }
 
 function issues(values: Partial<AlertRuleValues>): string[] {
@@ -67,5 +72,18 @@ describe('alert rule schema', () => {
     expect(issues({ type: 'backup', maxAgeHours: '0' })).toEqual(['maxAgeHours'])
     expect(issues({ type: 'backup', maxAgeHours: '721' })).toEqual(['maxAgeHours'])
     expect(issues({ type: 'backup', maxAgeHours: '2,5' })).toEqual(['maxAgeHours'])
+  })
+
+  it('bounds a rule on the security events and gives it no duration', () => {
+    expect(issues({ type: 'security_events', forMinutes: 'x' })).toEqual([])
+    expect(issues({ type: 'security_events', minEvents: '0', windowMinutes: '4' })).toEqual([
+      'minEvents',
+      'windowMinutes',
+    ])
+    expect(issues({ type: 'security_events', minEvents: '2,5', windowMinutes: '1441' })).toEqual([
+      'minEvents',
+      'windowMinutes',
+    ])
+    expect(issues({ type: 'security_source', forMinutes: 'x' })).toEqual(['forMinutes'])
   })
 })
