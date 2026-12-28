@@ -39,6 +39,13 @@ func (f *fakeSuricata) set(change func()) {
 	change()
 }
 
+// readings counts the calls of Next; a source goes on reading meanwhile.
+func (f *fakeSuricata) readings() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.calls
+}
+
 func (f *fakeSuricata) Open(source domain.SecuritySource, secret string) (ports.SuricataInput, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -239,7 +246,7 @@ func TestASuricataSourceIsFollowed(t *testing.T) {
 			t.Fatalf("after the first intakes = (%+v, %d events), want 400 without the one past the retention", got, f.stored(t))
 		}
 		// 401 events take two seconds: the third intake waits for them.
-		if calls := f.eve.calls; calls != 2 {
+		if calls := f.eve.readings(); calls != 2 {
 			t.Fatalf("%d readings in a second, want the writing rate respected", calls)
 		}
 		settle(40 * time.Second)
@@ -257,8 +264,8 @@ func TestASuricataSourceIsFollowed(t *testing.T) {
 		if got = current(source.ID); got.Status() != domain.SourceFailing || got.LastError != domain.SourceErrFileDenied || got.Position != "p3" || got.LastSuccessAt == nil {
 			t.Fatalf("failing = %+v", got)
 		}
-		if f.eve.calls > 14 || f.logs.FilterMessage("a security source cannot be read").Len() != 1 {
-			t.Fatalf("%d readings while failing", f.eve.calls)
+		if calls := f.eve.readings(); calls > 14 || f.logs.FilterMessage("a security source cannot be read").Len() != 1 {
+			t.Fatalf("%d readings while failing", calls)
 		}
 		f.eve.set(func() {
 			f.eve.failure = nil
