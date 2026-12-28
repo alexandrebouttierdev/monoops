@@ -18,4 +18,6 @@ services:
   monoops:
     volumes:
       - /run/dbus/system_bus_socket:/run/dbus/system_bus_socket
-    security_opt: ["no-new-privileges:true", "apparmor=unconfined"]
+    # S'ajoute à la liste de compose.yaml : ne rien en répéter ici, Compose 2
+    # refuse les doublons.
+    security_opt: ["apparmor=unconfined"]

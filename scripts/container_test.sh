@@ -36,8 +36,10 @@ finish() {
   if [[ "$status" -ne 0 && -f "$work/compose/.env" ]]; then
     echo "--- container logs" >&2
     compose logs --no-color --tail 40 >&2 || true
-    echo "--- native logs" >&2
-    tail -n 20 "$work/native.log" >&2 || true
+    if [[ -f "$work/native.log" ]]; then
+      echo "--- native logs" >&2
+      tail -n 20 "$work/native.log" >&2
+    fi
   fi
   [[ -n "$native_pid" ]] && kill "$native_pid" 2>/dev/null && wait "$native_pid" 2>/dev/null
   [[ -f "$work/compose/.env" ]] && compose down --volumes --timeout 15 >/dev/null 2>&1
@@ -89,7 +91,8 @@ compose exec -T monoops sh -euc '
   [ "$(id -u)" = 10001 ] || fail "the Manager is not its own account"
   grep -q "^CapEff:[[:space:]]*0*$" /proc/1/status || fail "the Manager has capabilities"
   grep -q "^NoNewPrivs:[[:space:]]*1$" /proc/1/status || fail "the Manager may gain privileges"
-  for path in /host/tmp /host/etc /usr/local/bin; do
+  # /host/dev/shm is another mount, open to every account of the machine.
+  for path in /host/tmp /host/dev/shm /usr/local/bin; do
     if touch "$path/monoops-test" 2>/dev/null; then fail "$path is writable"; fi
   done
   for socket in /host/run/docker.sock /host/var/run/docker.sock; do
