@@ -96,6 +96,23 @@ func (c *Collector) mountPath(mountpoint string) (string, bool) {
 	return path, ok && mounted != parent
 }
 
+// deviceName returns the name of a disk on the machine. gopsutil follows the
+// links of /dev/mapper (LVM, encrypted disks) under the mount, and leaves its
+// path in the name.
+func (c *Collector) deviceName(device string) string {
+	if c.root == "/" {
+		return device
+	}
+	root, err := filepath.EvalSymlinks(c.root)
+	if err != nil {
+		return device
+	}
+	if name, found := strings.CutPrefix(device, root+"/dev/"); found {
+		return "/dev/" + name
+	}
+	return device
+}
+
 // deviceOf returns the number of the file system holding path.
 func deviceOf(path string) (uint64, bool) {
 	info, err := os.Stat(path)
@@ -234,7 +251,7 @@ func (c *Collector) Collect(ctx context.Context) (domain.HostInfo, []domain.Metr
 			// device identifies the volume: several mountpoints (btrfs
 			// subvolumes, bind mounts) can share one, and totals must count
 			// it once.
-			labels := map[string]string{"mountpoint": partition.Mountpoint, "device": partition.Device}
+			labels := map[string]string{"mountpoint": partition.Mountpoint, "device": c.deviceName(partition.Device)}
 			appendSample("filesystem.total", float64(usage.Total), "bytes", labels)
 			appendSample("filesystem.used", float64(used), "bytes", labels)
 			appendSample("filesystem.available", float64(available), "bytes", labels)

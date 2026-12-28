@@ -198,6 +198,41 @@ func TestCollectReadsTheMachineMountedElsewhere(t *testing.T) {
 	}
 }
 
+// LVM and encrypted disks are named by a link of /dev/mapper. In a container
+// it is resolved under the mount, which must not show in the name.
+func TestADiskHasTheSameNameInAContainer(t *testing.T) {
+	root := fakeRoot(t, map[string]string{
+		"proc/filesystems":   "\text4\n",
+		"proc/1/mountinfo":   "1 0 253:0 / / rw - ext4 /dev/mapper/vg-root rw\n",
+		"proc/stat":          "cpu  10 0 10 80 0 0 0 0 0 0\nbtime 1700000000\n",
+		"proc/uptime":        "100.00 100.00\n",
+		"dev/dm-0":           "",
+		"dev/mapper/control": "",
+	})
+	if err := os.Symlink("../dm-0", filepath.Join(root, "dev/mapper/vg-root")); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(t.TempDir(), "host")
+	if err := os.Symlink(root, link); err != nil {
+		t.Fatal(err)
+	}
+	for _, mounted := range []string{root, link} {
+		_, samples, err := NewAt(mounted).Collect(context.Background())
+		if err != nil {
+			t.Fatal(err)
+		}
+		var devices []string
+		for _, sample := range samples {
+			if sample.Name == "filesystem.total" {
+				devices = append(devices, sample.Labels["device"])
+			}
+		}
+		if !slices.Equal(devices, []string{"/dev/dm-0"}) {
+			t.Errorf("devices = %v, want the name on the machine", devices)
+		}
+	}
+}
+
 func TestMountPathNeedsAMountInAContainer(t *testing.T) {
 	native := New()
 	if path, visible := native.mountPath("/srv"); path != "/srv" || !visible {
