@@ -24,8 +24,6 @@ services:
     volumes:
       - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock:ro
       - proxy:/run/monoops-docker-proxy
-    healthcheck:
-      disable: true
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -59,6 +57,14 @@ services:
       - proxy:/run/monoops-docker-proxy:ro
     secrets:
       - monoops-secrets-key
+    # Ici et non dans l'image, que le proxy utilise aussi : Compose 2.38 refuse
+    # d'attendre (up --wait) un service dont le contrôle de santé est désactivé.
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/monoops", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
     tmpfs:
       - /tmp:mode=1777,size=64m
     read_only: true

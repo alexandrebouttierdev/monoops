@@ -43,5 +43,4 @@ ENV MONOOPS_HOST_ROOT=/host \
 
 WORKDIR /opt/monoops
 USER 10001:10001
-HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 CMD ["/usr/local/bin/monoops", "healthcheck"]
 ENTRYPOINT ["/usr/local/bin/monoops"]

@@ -7,7 +7,8 @@ import (
 	"time"
 )
 
-// healthcheckTimeout stays under the timeout of the image's HEALTHCHECK.
+// healthcheckTimeout stays under the timeout of the health check of
+// deployments/docker/compose.yaml.
 const healthcheckTimeout = 4 * time.Second
 
 // runCommand runs a sub-command of the Manager binary and returns its exit

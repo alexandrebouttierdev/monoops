@@ -125,9 +125,14 @@ def compare(session_file: str) -> None:
     check("update by the image", get(CONTAINER, cookies[CONTAINER], "/api/v1/update")["unavailable"] == "container")
 
     if os.environ.get("CHECK_SYSTEMD"):
-        inside, native = both("/api/v1/system/units")
+        def inventory(base: str):
+            # Read right after its start, a Manager has no inventory yet.
+            body = get(base, cookies[base], "/api/v1/system/units")
+            return body if body["status"] != "pending" else None
+
+        inside, native = (wait_for(lambda: inventory(base), f"systemd units on {base}") for base in (CONTAINER, NATIVE))
         names = [{unit["name"] for unit in body["units"]} for body in (inside, native)]
-        check("systemd reached", inside["status"] == "ok", inside["status"])
+        check("systemd reached", inside["status"] == native["status"] == "ok", f"{inside['status']}, natively {native['status']}")
         # Transient units come and go between both readings.
         check("systemd units", len(names[0] ^ names[1]) <= 5, f"{len(names[0])} instead of {len(names[1])}")
     else:
