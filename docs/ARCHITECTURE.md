@@ -1,7 +1,5 @@
 # Architecture technique — MonoOps
 
-Version 2.1 — 22 novembre 2026
-
 ## 1. Vue logique
 
 ```text
