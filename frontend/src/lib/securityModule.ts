@@ -1,19 +1,17 @@
 import type { StatusTone } from '../components/ui/StatusDot'
-import type { SecuritySourceValues } from '../schemas/securitySource'
 import type {
-  CrowdSecAccess,
   CrowdSecSummary,
   RankedItem,
   SecurityDecision,
   SecurityEvent,
+  SecurityEventKind,
+  SecurityRecordKind,
   SecuritySeverity,
   SecuritySource,
-  SecuritySourceInput,
+  SecuritySourceType,
   SecurityTimeline,
   SecurityWindow,
   SecurityWindowName,
-  SourceTest,
-  SourceTestStep,
 } from './api/securityModule'
 import { formatCount, formatDateTime, formatDay, formatShortTime } from './format'
 
@@ -41,6 +39,52 @@ export function windowStart(name: SecurityWindowName, now: Date): Date {
 /** "3 alertes", "1 alerte", "0 alerte". */
 export function plural(count: number, singular: string, many = `${singular}s`): string {
   return `${formatCount(count)} ${count > 1 ? many : singular}`
+}
+
+export const toolNames: Record<SecuritySourceType, string> = {
+  crowdsec: 'CrowdSec',
+  suricata: 'Suricata',
+}
+
+/** One and several records of a type, which are not alerts. */
+export const recordNames: Record<SecurityRecordKind, { one: string; many: string }> = {
+  anomaly: { one: 'Anomalie', many: 'Anomalies' },
+  dns: { one: 'Requête DNS', many: 'Requêtes DNS' },
+  http: { one: 'Requête HTTP', many: 'Requêtes HTTP' },
+  tls: { one: 'Session TLS', many: 'Sessions TLS' },
+  flow: { one: 'Flux réseau', many: 'Flux réseau' },
+}
+
+/** Records the sources keep; the statistics are not stored one by one. */
+export function keptRecords(sources: SecuritySource[]): SecurityRecordKind[] {
+  return (Object.keys(recordNames) as SecurityRecordKind[]).filter((kind) =>
+    sources.some((source) => source.eventTypes.includes(kind)),
+  )
+}
+
+const maxSearchBytes = 100
+
+/** Address of the event list with some filters set. */
+export function eventsPath(filters: {
+  search?: string
+  severity?: SeverityFilter
+  tool?: SecuritySourceType
+  kind?: SecurityEventKind
+  period?: SecurityWindowName
+}): string {
+  const params = new URLSearchParams()
+  if (filters.search) {
+    // The server refuses a longer search; the start of a name finds it too.
+    let search = filters.search
+    while (new TextEncoder().encode(search).length > maxSearchBytes) search = search.slice(0, -1)
+    params.set('q', search)
+  }
+  if (filters.severity) params.set('severity', filters.severity)
+  if (filters.tool) params.set('tool', filters.tool)
+  if (filters.kind) params.set('kind', filters.kind)
+  if (filters.period) params.set('period', filters.period)
+  const query = params.toString()
+  return query ? `/security/events?${query}` : '/security/events'
 }
 
 export type SeverityLook = { label: string; tone: 'danger' | 'warning' | 'info' | 'neutral' } & (
@@ -114,13 +158,32 @@ export function eventTime(value: string, now: Date): string {
 
 // ---- Sources ----
 
-const accessLabels: Record<CrowdSecAccess, string> = {
+const accessLabels: Record<SecuritySource['access'], string> = {
   machine: 'CrowdSec, compte Machine',
   bouncer: 'CrowdSec, clé Bouncer',
+  file: 'Suricata, fichier EVE',
+  syslog: 'Suricata, syslog',
 }
 
 export function sourceKind(source: SecuritySource): string {
-  return accessLabels[source.access]
+  const label = accessLabels[source.access]
+  return source.protocol ? `${label} ${source.protocol.toUpperCase()}` : label
+}
+
+/** An open port on which nothing ever came: its events are not known. */
+export function awaitsFirstMessage(source: SecuritySource): boolean {
+  return source.status === 'ok' && source.access === 'syslog' && source.lastReceivedAt === null
+}
+
+const silence = 6 * hour
+
+/**
+ * Since when a source that answers has brought nothing new, past six hours.
+ * A calm network and a sender that stopped look the same from here.
+ */
+export function silentSince(source: SecuritySource, now: Date): string | null {
+  const last = source.lastReceivedAt
+  return source.status === 'ok' && last !== null && secondsSince(last, now) >= silence ? last : null
 }
 
 export type SourceState = {
@@ -144,15 +207,33 @@ export function sourceState(source: SecuritySource, now: Date): SourceState {
           ? `depuis ${shortDuration(secondsSince(source.failingSince, now))}`
           : '',
       }
-    case 'ok':
+    case 'ok': {
+      if (awaitsFirstMessage(source))
+        return { tone: 'neutral', label: 'Port ouvert', detail: 'en attente du premier message' }
+      const silent = silentSince(source, now)
+      if (silent)
+        return {
+          tone: 'warning',
+          label: 'Rien reçu',
+          detail: `depuis ${shortDuration(secondsSince(silent, now))}`,
+        }
+      const [verb, last] =
+        source.access === 'syslog' ? ['reçu', source.lastReceivedAt] : ['lue', source.lastSuccessAt]
       return {
         tone: 'success',
         label: 'À jour',
-        detail: source.lastSuccessAt
-          ? `lue il y a ${shortDuration(secondsSince(source.lastSuccessAt, now))}`
-          : '',
+        detail: last ? `${verb} il y a ${shortDuration(secondsSince(last, now))}` : '',
       }
+    }
   }
+}
+
+/** Sources in error, for the title of a section; null when none is. */
+export function failingSources(sources: SecuritySource[]): SourceState | null {
+  const count = sources.filter((source) => source.status === 'error').length
+  return count > 0
+    ? { tone: 'danger', label: `${plural(count, 'source')} en erreur`, detail: '' }
+    : null
 }
 
 /** State of the sources of one tool, in one line. */
@@ -237,7 +318,49 @@ const problems: Record<string, SourceProblem> = {
   secrets: {
     title: 'Secret illisible',
     remedy:
-      'La clé du coffre a changé ou manque : le secret de cette source ne peut plus être lu. Modifiez la source et saisissez-le à nouveau.',
+      'La clé du coffre a changé ou manque : le secret de cette source ne peut plus être lu. Modifiez la source pour en enregistrer un nouveau.',
+  },
+  file_missing: {
+    title: 'Fichier introuvable',
+    remedy:
+      'Ce fichier n’existe pas encore, ou Suricata écrit ailleurs : son chemin est dans « eve-log », dans suricata.yaml. Avec Docker, donnez le chemin sur la machine.',
+  },
+  file_denied: {
+    title: 'Lecture du fichier refusée',
+    remedy:
+      'MonoOps ne tourne pas en root. Ajoutez-le au groupe propriétaire du fichier, puis redémarrez-le : la lecture reprendra où elle s’est arrêtée.',
+  },
+  file_refused: {
+    title: 'Fichier non autorisé',
+    remedy:
+      'Ce fichier sort des dossiers de security_eve_directories, dans la configuration de la machine, ou c’est un lien vers un autre dossier.',
+  },
+  file_read: {
+    title: 'Fichier illisible',
+    remedy: 'Le système n’a pas pu lire ce fichier. Vérifiez le disque ou le partage qui le porte.',
+  },
+  not_eve: {
+    title: 'Ce n’est pas un journal EVE',
+    remedy:
+      'Les dernières lignes ne sont pas des événements JSON de Suricata. Choisissez eve.json, et non fast.log ou suricata.log.',
+  },
+  port_in_use: {
+    title: 'Port déjà utilisé',
+    remedy: 'Un autre programme ou une autre source écoute sur ce port. Choisissez-en un autre.',
+  },
+  port_refused: {
+    title: 'Port refusé',
+    remedy: 'Le système n’a pas laissé MonoOps ouvrir ce port. Choisissez-en un autre.',
+  },
+  certificate_expired: {
+    title: 'Certificat expiré',
+    remedy:
+      'Les expéditeurs refusent un certificat expiré. Modifiez la source pour en créer un nouveau, puis copiez-le chez l’expéditeur.',
+  },
+  syslog_disabled: {
+    title: 'Réception syslog fermée',
+    remedy:
+      'La configuration de la machine interdit d’ouvrir un port. Mettez security_syslog_enabled à true, puis redémarrez MonoOps.',
   },
 }
 
@@ -337,6 +460,13 @@ export function barSeries(
   })
 }
 
+/** Whether a legend of the severities has something to tell. */
+export function withSeverities(timelines: SecurityTimeline[]): boolean {
+  return timelines.some((timeline) =>
+    timeline.bars.some((bar) => bar.critical + bar.high + bar.medium > 0),
+  )
+}
+
 /** Written under the bars: `count` labels, each at the start of its slot. */
 export function barTicks(window: SecurityWindow, count: number): string[] {
   const start = Date.parse(window.start)
@@ -374,6 +504,26 @@ export function eventTotals(
 
 export type Headline = { title: string; text: string }
 
+/** What to know about the severities of the enabled tools. */
+function severityNote(
+  sources: SecuritySource[],
+  timelines: SecurityTimeline[],
+  serious: boolean,
+): string {
+  const tools = new Set(sources.map((source) => source.type))
+  if (!tools.has('suricata'))
+    return serious
+      ? ''
+      : 'CrowdSec ne donne pas de sévérité à ses alertes : MonoOps ne les classe pas.'
+  if (!tools.has('crowdsec')) return serious ? '' : 'Aucun n’est critique ni élevé.'
+  const crowdSec = new Set(
+    sources.filter((source) => source.type === 'crowdsec').map((source) => source.id),
+  )
+  const others = eventTotals(timelines.filter((timeline) => crowdSec.has(timeline.sourceId)))
+  if (others && others.critical + others.high > 0) return ''
+  return `${serious ? 'Tous relevés par Suricata.' : 'Suricata n’en signale aucun de critique ni d’élevé.'} CrowdSec ne donne pas de sévérité à ses alertes.`
+}
+
 /** What the overview says first. */
 export function overviewHeadline(overview: {
   window: SecurityWindow
@@ -392,20 +542,25 @@ export function overviewHeadline(overview: {
   if (totals && totals.critical + totals.high > 0)
     return {
       title: `${plural(totals.critical + totals.high, 'événement grave', 'événements graves')} ${during}`,
-      text: `${plural(totals.critical, 'critique')} et ${plural(totals.high, 'élevé')}.`,
+      text: `${plural(totals.critical, 'critique')} et ${plural(totals.high, 'élevé')}. ${severityNote(enabled, overview.timelines, true)}`.trim(),
     }
   if (totals)
     return {
       title: `${totals.total > 0 ? plural(totals.total, 'événement') : 'Aucun événement'} ${during}`,
       text:
         totals.total > 0
-          ? 'CrowdSec ne donne pas de sévérité à ses alertes : MonoOps ne les classe pas.'
+          ? severityNote(enabled, overview.timelines, false)
           : 'Les sources ont répondu et n’ont rien signalé sur la période.',
     }
   if (overview.crowdsec?.decisions)
     return {
       title: decisionsHeadline(overview.crowdsec),
       text: 'Une clé Bouncer ne donne que les décisions. Un compte Machine donne aussi les alertes.',
+    }
+  if (enabled.some(awaitsFirstMessage))
+    return {
+      title: 'En attente du premier message',
+      text: 'Le port est ouvert et rien n’est encore arrivé. Ce n’est pas la même chose que zéro alerte.',
     }
   if (enabled.some((source) => source.status === 'pending'))
     return {
@@ -554,25 +709,99 @@ export type EventRow = {
   title: string
   detail: string
   address: string
+  /** Where the traffic went, with its port, when the tool tells. */
+  target: string | null
+}
+
+function endpoint(address: string | null, port: number | null): string | null {
+  if (address === null || port === null) return address
+  return address.includes(':') ? `[${address}]:${port}` : `${address}:${port}`
+}
+
+/** Severity of an alert; a record of the traffic shows its type instead. */
+export function eventLook(event: SecurityEvent): SeverityLook {
+  return event.kind === 'alert'
+    ? severityLook(event.severity)
+    : { label: recordNames[event.kind].one, tone: 'neutral', known: false }
 }
 
 export function eventRow(event: SecurityEvent, now: Date): EventRow {
+  const lines =
+    event.eventCount !== null && plural(event.eventCount, 'ligne de journal', 'lignes de journal')
   return {
     id: event.id,
     time: eventTime(event.occurredAt, now),
-    severity: severityLook(event.severity),
+    severity: eventLook(event),
     title: event.title,
-    detail:
-      event.eventCount === null
-        ? event.sourceName
-        : `${event.sourceName}, ${plural(event.eventCount, 'ligne de journal', 'lignes de journal')}`,
+    detail: [event.sourceName, event.category, lines].filter(Boolean).join(', '),
     address: event.address ?? '—',
+    target: endpoint(event.targetAddress, event.targetPort),
   }
 }
 
 export type EventField = { label: string; value: string; code?: boolean }
 
+const suricataActions: Record<string, string> = {
+  allowed: 'Laissé passer',
+  blocked: 'Bloqué par Suricata',
+}
+
+function suricataFields(event: SecurityEvent): EventField[] {
+  const protocols = [event.protocol, event.appProtocol].filter(Boolean).join(', ')
+  const target = endpoint(event.targetAddress, event.targetPort)
+  const fields: Array<EventField | false> = [
+    { label: 'Source', value: `${event.sourceName} (Suricata)` },
+    { label: 'Signalé le', value: formatDateTime(event.occurredAt) },
+    {
+      label: 'Origine',
+      value: endpoint(event.address, event.port) ?? '—',
+      code: event.address !== null,
+    },
+    target !== null && { label: 'Destination', value: target, code: true },
+    protocols !== '' && { label: 'Protocole', value: protocols },
+    event.kind === 'alert' && { label: 'Catégorie', value: event.category ?? 'Non donnée' },
+    event.kind === 'anomaly' &&
+      event.category !== null && { label: 'Catégorie', value: event.category },
+    event.signatureId !== null && {
+      label: 'Signature',
+      value: `SID ${event.signatureId}`,
+      code: true,
+    },
+    event.toolSeverity !== null && {
+      label: 'Priorité',
+      value: `${event.toolSeverity} dans Suricata`,
+    },
+    event.action !== null && {
+      label: 'Trafic',
+      value: suricataActions[event.action] ?? event.action,
+    },
+  ]
+  return fields.filter((field) => field !== false)
+}
+
+/** What MonoOps can and cannot do about an event. */
+export function eventNote(event: SecurityEvent): string {
+  if (event.kind !== 'alert') return 'Relevé du trafic par Suricata : ce n’est pas une alerte.'
+  if (event.sourceType === 'suricata')
+    return event.action === 'blocked'
+      ? 'Suricata a bloqué ce trafic. MonoOps ne change rien à ses règles.'
+      : 'Suricata a signalé ce trafic sans le bloquer. MonoOps ne bloque rien lui-même.'
+  if (event.action === 'simulation')
+    return 'Scénario en simulation : CrowdSec l’a signalé sans prendre de mesure.'
+  return event.action
+    ? 'La décision vient de CrowdSec. MonoOps ne peut ni la lever ni la prolonger.'
+    : 'CrowdSec a signalé cette activité sans prendre de décision.'
+}
+
+/** What was taken out of the original JSON before it was stored. */
+export function rawNote(tool: SecuritySourceType): string {
+  return tool === 'suricata'
+    ? 'Sans le contenu des paquets. Paramètres d’URL, mots de passe et jetons masqués avant l’enregistrement.'
+    : 'Premières lignes de journal seulement. Paramètres d’URL, mots de passe et jetons masqués avant l’enregistrement.'
+}
+
 export function eventFields(event: SecurityEvent): EventField[] {
+  if (event.sourceType === 'suricata') return suricataFields(event)
   const scoped =
     event.scope && event.scope.toLowerCase() !== 'ip' ? ` (${event.scope.toLowerCase()})` : ''
   const fields: Array<EventField | false> = [
@@ -615,146 +844,4 @@ export function decisionRow(decision: SecurityDecision, now: Date): DecisionRow 
     source: decision.sourceName,
     remaining: seconds > 0 ? shortDuration(seconds) : 'expirée',
   }
-}
-
-// ---- Form of a source ----
-
-export const emptySourceValues: SecuritySourceValues = {
-  name: '',
-  access: 'machine',
-  url: 'http://127.0.0.1:8080',
-  machineId: 'monoops',
-  secret: '',
-  caCertificate: '',
-  allowPlainHttp: false,
-  intervalSeconds: '60',
-  enabled: true,
-}
-
-export function sourceToValues(source: SecuritySource): SecuritySourceValues {
-  const settings = source.settings
-  return {
-    ...emptySourceValues,
-    name: source.name,
-    access: source.access,
-    url: settings?.url ?? '',
-    machineId: settings?.machineId ?? '',
-    caCertificate: settings?.caCertificate ?? '',
-    allowPlainHttp: settings?.allowPlainHttp ?? false,
-    intervalSeconds: String(settings?.intervalSeconds ?? 60),
-    enabled: source.enabled,
-  }
-}
-
-export function sourceInput(values: SecuritySourceValues): SecuritySourceInput {
-  return {
-    name: values.name.trim(),
-    type: 'crowdsec',
-    enabled: values.enabled,
-    access: values.access,
-    settings: {
-      url: values.url.trim(),
-      machineId: values.access === 'machine' ? values.machineId.trim() : '',
-      caCertificate: values.caCertificate.trim(),
-      allowPlainHttp: values.allowPlainHttp,
-      intervalSeconds: Number(values.intervalSeconds),
-    },
-    ...(values.secret ? { secret: values.secret } : {}),
-  }
-}
-
-/**
- * Whether the stored secret still serves: never after a change of address,
- * access, login or authority (the server refuses it too).
- */
-export function keepsSecret(source: SecuritySource, values: SecuritySourceValues): boolean {
-  const before = source.settings
-  const after = sourceInput(values)
-  return (
-    before !== null &&
-    source.access === after.access &&
-    before.url === after.settings.url.replace(/\/+$/, '') &&
-    before.machineId === after.settings.machineId &&
-    before.caCertificate === after.settings.caCertificate
-  )
-}
-
-// ---- Test of a source ----
-
-export type TestStepRow = {
-  name: string
-  status: SourceTestStep['status']
-  detail: string
-}
-
-const stepNames: Record<SourceTestStep['name'], string> = {
-  address: 'Adresse',
-  certificate: 'Certificat',
-  authentication: 'Authentification',
-  read: 'Lecture',
-}
-
-function stepDetail(step: SourceTestStep, test: SourceTest, access: CrowdSecAccess): string {
-  if (step.error) {
-    const problem = sourceProblem(step.error.code, step.error.status)
-    return `${problem.title}. ${problem.remedy}`
-  }
-  const failedBefore = test.steps
-    .slice(0, test.steps.indexOf(step))
-    .some((previous) => previous.status === 'failed')
-  if (step.status === 'skipped')
-    return step.name === 'certificate' && !failedBefore
-      ? 'Sans objet : connexion HTTP.'
-      : 'Non vérifiée.'
-  switch (step.name) {
-    case 'address':
-      return 'CrowdSec répond.'
-    case 'certificate':
-      return 'Valide pour cette adresse.'
-    case 'authentication':
-      return access === 'machine' ? 'Compte Machine accepté.' : 'Clé Bouncer acceptée.'
-    case 'read': {
-      const decisions = plural(test.decisions ?? 0, 'décision active', 'décisions actives')
-      return access === 'machine'
-        ? `${plural(test.alerts ?? 0, 'alerte lue', 'alertes lues')} et ${decisions}.`
-        : `${decisions}. Alertes non accessibles avec une clé Bouncer.`
-    }
-  }
-}
-
-export function testSteps(test: SourceTest, access: CrowdSecAccess): TestStepRow[] {
-  return test.steps.map((step) => ({
-    name: stepNames[step.name],
-    status: step.status,
-    detail: stepDetail(step, test, access),
-  }))
-}
-
-/** "réussi", or the step that failed: "étape 3 sur 4". */
-export function testVerdict(test: SourceTest): string {
-  if (test.ok) return 'réussi'
-  const failed = test.steps.findIndex((step) => step.status === 'failed')
-  return failed < 0 ? 'incomplet' : `échec à l’étape ${failed + 1} sur ${test.steps.length}`
-}
-
-/** What to run in CrowdSec before adding the source. */
-export function preparation(access: CrowdSecAccess): {
-  title: string
-  text: string
-  command: string
-  note: string
-} {
-  return access === 'machine'
-    ? {
-        title: 'Créer le compte dans CrowdSec',
-        text: 'Sur la machine qui héberge la LAPI. La commande affiche l’identifiant et le mot de passe, sans toucher aux fichiers de CrowdSec :',
-        command: 'sudo cscli machines add monoops --auto -f -',
-        note: 'CrowdSec n’a pas de compte limité à la lecture : ce compte pourrait lever une décision. MonoOps ne le fait jamais.',
-      }
-    : {
-        title: 'Créer la clé dans CrowdSec',
-        text: 'Sur la machine qui héberge la LAPI :',
-        command: 'sudo cscli bouncers add monoops',
-        note: 'Une clé Bouncer ne donne accès qu’aux décisions, pas aux alertes.',
-      }
 }

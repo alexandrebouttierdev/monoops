@@ -124,7 +124,9 @@ export const errorMessages: Record<string, string> = {
     "Saisissez à nouveau le secret : il ne suit pas un changement d'adresse, d'accès, d'identifiant ou de certificat.",
   TOO_MANY_SOURCES: 'Nombre maximal de sources de sécurité atteint (20).',
   SOURCE_EXISTS:
-    'Une autre source lit déjà cette adresse : modifiez-la, sinon chaque décision serait comptée deux fois.',
+    'Une autre source lit déjà cette adresse, ce fichier ou ce port : modifiez-la, sinon tout serait compté deux fois.',
+  SYSLOG_DISABLED:
+    'La configuration de la machine ne permet pas d’ouvrir un port : security_syslog_enabled est à false.',
   SOURCE_TEST_RUNNING: 'Un test de source est déjà en cours. Réessayez dans quelques secondes.',
   NOTIFICATION_FAILED: "L'envoi de test a échoué : voir la dernière erreur du canal.",
   SCAN_IN_PROGRESS: 'Une analyse est déjà en cours.',

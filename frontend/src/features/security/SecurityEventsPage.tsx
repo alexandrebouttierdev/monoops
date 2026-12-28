@@ -5,6 +5,7 @@ import { ErrorState } from '../../components/ui/ErrorState'
 import { InlineLoader, LoadingState } from '../../components/ui/LoadingState'
 import { PageHeader } from '../../components/ui/PageHeader'
 import { SearchField } from '../../components/ui/SearchField'
+import { SegmentedTabs } from '../../components/ui/SegmentedTabs'
 import { Select } from '../../components/ui/Select'
 import { cn } from '../../lib/cn'
 import { NoSource } from './NoSource'
@@ -30,10 +31,31 @@ export function SecurityEventsPage() {
         <SearchField
           value={page.search}
           onChange={page.setSearch}
-          placeholder="Adresse IP, scénario, pays, réseau"
+          placeholder="Adresse IP, signature, scénario"
           ariaLabel="Rechercher un événement"
           className="flex-[1_1_240px]"
         />
+        {page.tools && (
+          <SegmentedTabs
+            options={page.tools}
+            value={page.tool}
+            onChange={page.setTool}
+            ariaLabel="Outil"
+          />
+        )}
+        {page.kinds && (
+          <Select
+            aria-label="Type"
+            value={page.kind}
+            onChange={(event) => page.setKind(event.target.value)}
+          >
+            {page.kinds.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </Select>
+        )}
         <Select
           aria-label="Sévérité"
           value={page.severity}
@@ -219,10 +241,7 @@ function EventDetail({ detail }: { detail: NonNullable<SecurityEventsPageModel['
                 >
                   {event.raw}
                 </pre>
-                <p className="mt-2 text-[12.5px] text-text-muted">
-                  Premières lignes de journal seulement. Paramètres d’URL, mots de passe et jetons
-                  masqués avant l’enregistrement.
-                </p>
+                <p className="mt-2 text-[12.5px] text-text-muted">{event.rawNote}</p>
               </details>
             )}
           </div>

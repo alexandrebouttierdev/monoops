@@ -566,18 +566,26 @@ func init() {
 	securitysource.DefaultSettings = securitysourceDescSettings.Default.(string)
 	// securitysourceDescSecret is the schema descriptor for secret field.
 	securitysourceDescSecret := securitysourceFields[5].Descriptor()
-	// securitysource.SecretValidator is a validator for the "secret" field. It is called by the builders before save.
-	securitysource.SecretValidator = securitysourceDescSecret.Validators[0].(func(string) error)
+	// securitysource.DefaultSecret holds the default value on creation for the secret field.
+	securitysource.DefaultSecret = securitysourceDescSecret.Default.(string)
+	// securitysourceDescPosition is the schema descriptor for position field.
+	securitysourceDescPosition := securitysourceFields[6].Descriptor()
+	// securitysource.DefaultPosition holds the default value on creation for the position field.
+	securitysource.DefaultPosition = securitysourceDescPosition.Default.(string)
 	// securitysourceDescDecisionsTruncated is the schema descriptor for decisions_truncated field.
-	securitysourceDescDecisionsTruncated := securitysourceFields[10].Descriptor()
+	securitysourceDescDecisionsTruncated := securitysourceFields[12].Descriptor()
 	// securitysource.DefaultDecisionsTruncated holds the default value on creation for the decisions_truncated field.
 	securitysource.DefaultDecisionsTruncated = securitysourceDescDecisionsTruncated.Default.(bool)
+	// securitysourceDescSensor is the schema descriptor for sensor field.
+	securitysourceDescSensor := securitysourceFields[13].Descriptor()
+	// securitysource.DefaultSensor holds the default value on creation for the sensor field.
+	securitysource.DefaultSensor = securitysourceDescSensor.Default.(string)
 	// securitysourceDescCreatedAt is the schema descriptor for created_at field.
-	securitysourceDescCreatedAt := securitysourceFields[11].Descriptor()
+	securitysourceDescCreatedAt := securitysourceFields[14].Descriptor()
 	// securitysource.DefaultCreatedAt holds the default value on creation for the created_at field.
 	securitysource.DefaultCreatedAt = securitysourceDescCreatedAt.Default.(func() time.Time)
 	// securitysourceDescUpdatedAt is the schema descriptor for updated_at field.
-	securitysourceDescUpdatedAt := securitysourceFields[12].Descriptor()
+	securitysourceDescUpdatedAt := securitysourceFields[15].Descriptor()
 	// securitysource.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	securitysource.DefaultUpdatedAt = securitysourceDescUpdatedAt.Default.(func() time.Time)
 	// securitysourceDescID is the schema descriptor for id field.

@@ -7,7 +7,13 @@ import {
   listSecuritySources,
 } from '../../lib/api/securityModule'
 import { renderRoute } from '../../test/renderRoute'
-import { securityEvent, securitySource } from '../../test/security'
+import {
+  securityEvent,
+  securitySource,
+  sourceList,
+  suricataEvent,
+  syslogSource,
+} from '../../test/security'
 import { SecurityEventsPage } from './SecurityEventsPage'
 
 vi.mock('../../lib/api/securityModule', () => ({
@@ -17,12 +23,7 @@ vi.mock('../../lib/api/securityModule', () => ({
 }))
 vi.mock('../../hooks/useSession', () => ({ useSession: () => ({ user: { role: 'admin' } }) }))
 
-const sources = {
-  sources: [securitySource()],
-  secretsAvailable: true,
-  retentionDays: 30,
-  maxEvents: 50_000,
-}
+const sources = sourceList([securitySource()])
 const other = securityEvent({ id: 'e2', title: 'crowdsecurity/http-probing', eventCount: 1 })
 const show = (at = '/security/events') =>
   renderRoute('/security/events', at, <SecurityEventsPage />)
@@ -88,6 +89,45 @@ describe('SecurityEventsPage', () => {
       within(detail).getByRole('button', { name: 'Événements de cette adresse' }),
     )
     expect(address()).toBe('/security/events?q=203.0.113.45')
+  })
+
+  it('offers the tools and the records only when there is a choice', async () => {
+    const { unmount } = show()
+    await list()
+    expect(vi.mocked(listSecurityEvents).mock.lastCall?.[0]).toMatchObject({ kinds: ['alert'] })
+    expect(screen.queryByRole('group', { name: 'Outil' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Type')).not.toBeInTheDocument()
+    unmount()
+
+    vi.mocked(listSecuritySources).mockResolvedValue(
+      sourceList([securitySource(), syslogSource({ eventTypes: ['dns', 'stats'] })]),
+    )
+    show()
+    await userEvent.click(await screen.findByRole('button', { name: 'Suricata' }))
+    await waitFor(() =>
+      expect(vi.mocked(listSecurityEvents).mock.lastCall?.[0].sourceType).toBe('suricata'),
+    )
+    const types = screen.getByLabelText('Type')
+    expect(
+      within(types)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['Alertes', 'Requêtes DNS'])
+    await userEvent.selectOptions(types, 'dns')
+    await waitFor(() =>
+      expect(vi.mocked(listSecurityEvents).mock.lastCall?.[0].kinds).toEqual(['dns']),
+    )
+    expect(address()).toBe('/security/events?tool=suricata&kind=dns')
+  })
+
+  it('details an alert of Suricata without speaking of a decision', async () => {
+    vi.mocked(getSecurityEvent).mockResolvedValue({ ...suricataEvent(), raw: { flow_id: 1 } })
+    show('/security/events?event=n1')
+    const detail = await screen.findByRole('region', { name: 'Détail de l’événement' })
+    expect(await within(detail).findByText('192.0.2.10:443')).toBeInTheDocument()
+    expect(within(detail).getByText(/sans le bloquer/)).toBeInTheDocument()
+    expect(within(detail).getByText(/Sans le contenu des paquets/)).toBeInTheDocument()
+    expect(within(detail).queryByText('Décision')).not.toBeInTheDocument()
   })
 
   it('says why the original JSON is missing for a viewer', async () => {

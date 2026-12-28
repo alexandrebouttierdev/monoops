@@ -11,7 +11,13 @@ import {
 } from '../../lib/api/securityModule'
 import type { Role } from '../../lib/api/auth'
 import { renderRoute } from '../../test/renderRoute'
-import { securityOverview, securitySource } from '../../test/security'
+import {
+  securityOverview,
+  securitySource,
+  sourceList,
+  sourceTest,
+  syslogSource,
+} from '../../test/security'
 import { SecuritySourcesPage } from './SecuritySourcesPage'
 
 vi.mock('../../lib/api/securityModule', () => ({
@@ -25,12 +31,7 @@ vi.mock('../../lib/api/securityModule', () => ({
 const session = vi.hoisted(() => ({ role: 'admin' as Role }))
 vi.mock('../../hooks/useSession', () => ({ useSession: () => ({ user: { role: session.role } }) }))
 
-const list = (...sources: ReturnType<typeof securitySource>[]) => ({
-  sources,
-  secretsAvailable: true,
-  retentionDays: 30,
-  maxEvents: 50_000,
-})
+const list = (...sources: ReturnType<typeof securitySource>[]) => sourceList(sources)
 const show = () => renderRoute('/security/sources', '/security/sources', <SecuritySourcesPage />)
 
 describe('SecuritySourcesPage', () => {
@@ -72,12 +73,13 @@ describe('SecuritySourcesPage', () => {
   })
 
   it('tests a stored source without asking for its secret', async () => {
-    vi.mocked(testSecuritySource).mockResolvedValue({
-      ok: true,
-      steps: [{ name: 'read', status: 'ok', error: null }],
-      alerts: 5,
-      decisions: 2,
-    })
+    vi.mocked(testSecuritySource).mockResolvedValue(
+      sourceTest({
+        steps: [{ name: 'read', status: 'ok', error: null }],
+        alerts: 5,
+        decisions: 2,
+      }),
+    )
     show()
     await userEvent.click(await screen.findByRole('button', { name: /^Tester la source/ }))
     const result = await screen.findByRole('region', { name: 'Test de la source LAPI locale' })
@@ -91,8 +93,30 @@ describe('SecuritySourcesPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: /^Désactiver/ }))
     const [id, input] = vi.mocked(updateSecuritySource).mock.calls[0]
     expect(id).toBe('s1')
-    expect(input).toMatchObject({ enabled: false, settings: securitySource().settings })
+    expect(input).toMatchObject({
+      enabled: false,
+      settings: { url: 'http://127.0.0.1:8080', machineId: 'monoops', intervalSeconds: 60 },
+    })
     expect(input).not.toHaveProperty('secret')
+  })
+
+  it('shows a port that waits, and keeps its certificate when it is closed', async () => {
+    const waiting = syslogSource({
+      lastReceivedAt: null,
+      certificateExpiresAt: new Date(Date.now() + 5 * 86_400_000).toISOString(),
+    })
+    vi.mocked(listSecuritySources).mockResolvedValue(list(waiting))
+    vi.mocked(getSecurityOverview).mockResolvedValue(securityOverview({ timelines: [] }))
+    vi.mocked(updateSecuritySource).mockResolvedValue(waiting)
+    show()
+    expect(await screen.findByText('port 6514, depuis 192.0.2.1')).toBeInTheDocument()
+    expect(screen.getByText('rien reçu encore')).toBeInTheDocument()
+    expect(screen.getByText(/^Le certificat expire le/)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Désactiver/ }))
+    const [, input] = vi.mocked(updateSecuritySource).mock.calls[0]
+    expect(input.settings.certificate).toBe(waiting.settings?.certificate)
+    expect(input).not.toHaveProperty('secret')
+    expect(input).not.toHaveProperty('certificateName')
   })
 
   it('asks before it deletes', async () => {

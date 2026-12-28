@@ -2,6 +2,7 @@ package domain
 
 import (
 	"errors"
+	"net/netip"
 	"slices"
 	"strings"
 	"time"
@@ -16,6 +17,9 @@ const (
 	DefaultSecurityRetentionDays = 30
 	// MaxSecurityEvents bounds the stored events: the oldest leave first.
 	MaxSecurityEvents = 100000
+	// MaxSecurityRecords bounds the records of the traffic among them: the
+	// alerts always keep the other half.
+	MaxSecurityRecords = 50000
 	// SecurityCountBucket is the width of a slice of security_event_counts.
 	SecurityCountBucket       = 5 * time.Minute
 	DefaultSecurityEventLimit = 50
@@ -72,6 +76,25 @@ func (s SecuritySeverity) AtLeast() []SecuritySeverity {
 	return slices.Clone(SecuritySeverities[:index+1])
 }
 
+// SecurityEventKind tells a detection from a record of the traffic.
+type SecurityEventKind string
+
+const (
+	EventAlert SecurityEventKind = "alert"
+	// The records Suricata writes about the traffic, kept on request.
+	EventAnomaly SecurityEventKind = "anomaly"
+	EventDNS     SecurityEventKind = "dns"
+	EventHTTP    SecurityEventKind = "http"
+	EventTLS     SecurityEventKind = "tls"
+	EventFlow    SecurityEventKind = "flow"
+	// EventStats is never stored as an event: the report of Suricata on
+	// itself updates SecuritySourceState.Sensor.
+	EventStats SecurityEventKind = "stats"
+)
+
+// SecurityEventKinds lists the kinds of stored events.
+var SecurityEventKinds = []SecurityEventKind{EventAlert, EventAnomaly, EventDNS, EventHTTP, EventTLS, EventFlow}
+
 // SecurityEvent is one detection reported by a source. An empty field was
 // not given by the tool.
 type SecurityEvent struct {
@@ -81,19 +104,35 @@ type SecurityEvent struct {
 	SourceType SecuritySourceType
 	// Key identifies the event in its source: a second reading of the same
 	// event is dropped.
-	Key      string
+	Key string
+	// Kind is EventAlert, or a record of the traffic: a record is in no
+	// number of alerts and fires no rule.
+	Kind     SecurityEventKind
 	Severity SecuritySeverity
-	// Title is the scenario of a CrowdSec alert.
+	// Title is the scenario of a CrowdSec alert, the signature of a
+	// Suricata one.
 	Title   string
 	Message string
+	// Category is the class of the signature. SignatureID and ToolSeverity
+	// are its number and its severity as Suricata gives them.
+	Category     string
+	SignatureID  *int64
+	ToolSeverity *int
 	// Scope and Address are what the event is about: an address, a range, a
-	// country…
+	// country… For Suricata, the origin of the traffic.
 	Scope   string
 	Address string
-	Country string
-	ASName  string
+	Port    *int
+	// TargetAddress and TargetPort are the destination of the traffic.
+	TargetAddress string
+	TargetPort    *int
+	// Protocol is the transport ("TCP"), AppProtocol what it carried.
+	Protocol    string
+	AppProtocol string
+	Country     string
+	ASName      string
 	// Action is the measure taken by the tool: the type of the decisions
-	// ("ban"), "simulation", or empty.
+	// ("ban"), "simulation", "allowed" or "blocked" for Suricata, or empty.
 	Action string
 	// EventCount is the number of log lines behind the detection.
 	EventCount *int
@@ -175,9 +214,10 @@ func CleanSecurityText(value string, maxBytes int) string {
 type SecurityEventFilter struct {
 	SourceID   *uuid.UUID
 	SourceType SecuritySourceType
+	Kinds      []SecurityEventKind
 	Severities []SecuritySeverity
-	// Search is looked for in the title, the message, the address, the
-	// country and the network name.
+	// Search is looked for in the title, the message, the category, both
+	// addresses, the country and the network name.
 	Search string
 	// Address selects one address exactly.
 	Address string
@@ -195,14 +235,23 @@ func (f SecurityEventFilter) Validate() (SecurityEventFilter, error) {
 	}
 	switch {
 	case f.Limit < 1 || f.Limit > MaxSecurityEventLimit,
-		f.SourceType != "" && f.SourceType != SecuritySourceCrowdSec,
+		f.SourceType != "" && !slices.Contains(SecuritySourceTypes, f.SourceType),
 		f.Search != "" && !printable(f.Search, maxSecuritySearchBytes),
 		f.Address != "" && !printable(f.Address, MaxSecurityFieldBytes),
 		f.From != nil && f.To != nil && !f.From.Before(*f.To):
 		return SecurityEventFilter{}, ErrInvalidSecurityEventFilter
 	}
+	// The addresses are stored in their short form.
+	if address, err := netip.ParseAddr(f.Address); err == nil {
+		f.Address = address.String()
+	}
 	for i, severity := range f.Severities {
 		if !slices.Contains(SecuritySeverities, severity) || slices.Contains(f.Severities[:i], severity) {
+			return SecurityEventFilter{}, ErrInvalidSecurityEventFilter
+		}
+	}
+	for i, kind := range f.Kinds {
+		if !slices.Contains(SecurityEventKinds, kind) || slices.Contains(f.Kinds[:i], kind) {
 			return SecurityEventFilter{}, ErrInvalidSecurityEventFilter
 		}
 	}
@@ -283,6 +332,17 @@ type SecurityTimeline struct {
 	Total    int
 	// Bars holds, for each bar of the window, the events by severity.
 	Bars []map[SecuritySeverity]int
+}
+
+// Severities sums the bars.
+func (t SecurityTimeline) Severities() map[SecuritySeverity]int {
+	totals := map[SecuritySeverity]int{}
+	for _, bar := range t.Bars {
+		for severity, count := range bar {
+			totals[severity] += count
+		}
+	}
+	return totals
 }
 
 // NewSecurityTimelines spreads the counts over the bars of the window, for

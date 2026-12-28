@@ -28,8 +28,12 @@ type SecuritySource struct {
 	Settings string `json:"settings,omitempty"`
 	// Secret holds the value of the "secret" field.
 	Secret string `json:"-"`
+	// Position holds the value of the "position" field.
+	Position string `json:"position,omitempty"`
 	// LastSuccessAt holds the value of the "last_success_at" field.
 	LastSuccessAt *time.Time `json:"last_success_at,omitempty"`
+	// LastReceivedAt holds the value of the "last_received_at" field.
+	LastReceivedAt *time.Time `json:"last_received_at,omitempty"`
 	// FailingSince holds the value of the "failing_since" field.
 	FailingSince *time.Time `json:"failing_since,omitempty"`
 	// LastError holds the value of the "last_error" field.
@@ -38,6 +42,8 @@ type SecuritySource struct {
 	LastErrorStatus *int `json:"last_error_status,omitempty"`
 	// DecisionsTruncated holds the value of the "decisions_truncated" field.
 	DecisionsTruncated bool `json:"decisions_truncated,omitempty"`
+	// Sensor holds the value of the "sensor" field.
+	Sensor string `json:"sensor,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
@@ -54,9 +60,9 @@ func (*SecuritySource) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case securitysource.FieldLastErrorStatus:
 			values[i] = new(sql.NullInt64)
-		case securitysource.FieldName, securitysource.FieldType, securitysource.FieldSettings, securitysource.FieldSecret, securitysource.FieldLastError:
+		case securitysource.FieldName, securitysource.FieldType, securitysource.FieldSettings, securitysource.FieldSecret, securitysource.FieldPosition, securitysource.FieldLastError, securitysource.FieldSensor:
 			values[i] = new(sql.NullString)
-		case securitysource.FieldLastSuccessAt, securitysource.FieldFailingSince, securitysource.FieldCreatedAt, securitysource.FieldUpdatedAt:
+		case securitysource.FieldLastSuccessAt, securitysource.FieldLastReceivedAt, securitysource.FieldFailingSince, securitysource.FieldCreatedAt, securitysource.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
 		case securitysource.FieldID:
 			values[i] = new(uuid.UUID)
@@ -111,12 +117,25 @@ func (_m *SecuritySource) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Secret = value.String
 			}
+		case securitysource.FieldPosition:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field position", values[i])
+			} else if value.Valid {
+				_m.Position = value.String
+			}
 		case securitysource.FieldLastSuccessAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
 				return fmt.Errorf("unexpected type %T for field last_success_at", values[i])
 			} else if value.Valid {
 				_m.LastSuccessAt = new(time.Time)
 				*_m.LastSuccessAt = value.Time
+			}
+		case securitysource.FieldLastReceivedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field last_received_at", values[i])
+			} else if value.Valid {
+				_m.LastReceivedAt = new(time.Time)
+				*_m.LastReceivedAt = value.Time
 			}
 		case securitysource.FieldFailingSince:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -144,6 +163,12 @@ func (_m *SecuritySource) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field decisions_truncated", values[i])
 			} else if value.Valid {
 				_m.DecisionsTruncated = value.Bool
+			}
+		case securitysource.FieldSensor:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field sensor", values[i])
+			} else if value.Valid {
+				_m.Sensor = value.String
 			}
 		case securitysource.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -207,8 +232,16 @@ func (_m *SecuritySource) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("secret=<sensitive>")
 	builder.WriteString(", ")
+	builder.WriteString("position=")
+	builder.WriteString(_m.Position)
+	builder.WriteString(", ")
 	if v := _m.LastSuccessAt; v != nil {
 		builder.WriteString("last_success_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.LastReceivedAt; v != nil {
+		builder.WriteString("last_received_at=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
 	builder.WriteString(", ")
@@ -229,6 +262,9 @@ func (_m *SecuritySource) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("decisions_truncated=")
 	builder.WriteString(fmt.Sprintf("%v", _m.DecisionsTruncated))
+	builder.WriteString(", ")
+	builder.WriteString("sensor=")
+	builder.WriteString(_m.Sensor)
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))

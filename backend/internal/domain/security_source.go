@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"crypto/tls"
 	"crypto/x509"
 	"encoding/pem"
 	"errors"
@@ -29,6 +30,11 @@ const (
 	maxMachineIDBytes            = 255
 	maxSourceSecretBytes         = 512
 	maxCACertificateBytes        = 16 << 10
+	maxPrivateKeyBytes           = 16 << 10
+	maxSourcePathBytes           = 512
+	MaxSourceSenders             = 16
+	// MinSyslogPort: the Manager is not root and has no capability.
+	MinSyslogPort = 1024
 )
 
 var (
@@ -37,12 +43,14 @@ var (
 	ErrTooManySecuritySources = errors.New("too many security sources")
 	// ErrSecuritySourceExists: another source already reads this tool, which
 	// would count each of its decisions twice.
-	ErrSecuritySourceExists = errors.New("another security source reads the same address")
+	ErrSecuritySourceExists = errors.New("another security source reads the same address, file or port")
 	// ErrPlainHTTPNotConfirmed: the credentials would cross the network in
 	// clear and the administrator did not accept it.
 	ErrPlainHTTPNotConfirmed = errors.New("plain HTTP outside this machine must be confirmed")
 	// ErrSourceTestRunning: one test runs at a time.
 	ErrSourceTestRunning = errors.New("a test of a security source is already running")
+	// ErrSyslogDisabled: the receiver is closed in manager.yaml.
+	ErrSyslogDisabled = errors.New("the syslog receiver is disabled")
 	// ErrSourceSecretRequired: a new source, or a source whose address or
 	// access changed, needs its secret again.
 	ErrSourceSecretRequired = errors.New("the secret of the source is required")
@@ -54,31 +62,67 @@ var (
 // SecuritySourceType is the tool a source reads.
 type SecuritySourceType string
 
-const SecuritySourceCrowdSec SecuritySourceType = "crowdsec"
+const (
+	SecuritySourceCrowdSec SecuritySourceType = "crowdsec"
+	SecuritySourceSuricata SecuritySourceType = "suricata"
+)
 
-// CrowdSecAccess is the kind of account used on the CrowdSec Local API.
-type CrowdSecAccess string
+// SecuritySourceTypes lists the tools MonoOps reads.
+var SecuritySourceTypes = []SecuritySourceType{SecuritySourceCrowdSec, SecuritySourceSuricata}
+
+// SourceAccess tells how a source is read: the account used on the CrowdSec
+// Local API, or the way the events of Suricata come.
+type SourceAccess string
 
 const (
 	// CrowdSecMachine reads the alerts and, inside them, their decisions.
-	CrowdSecMachine CrowdSecAccess = "machine"
+	CrowdSecMachine SourceAccess = "machine"
 	// CrowdSecBouncer reads the decisions only.
-	CrowdSecBouncer CrowdSecAccess = "bouncer"
+	CrowdSecBouncer SourceAccess = "bouncer"
+	// SuricataFile follows an EVE JSON file of this machine.
+	SuricataFile SourceAccess = "file"
+	// SuricataSyslog receives the events sent by Suricata or a firewall.
+	SuricataSyslog SourceAccess = "syslog"
 )
 
-// SecuritySourceSettings holds what is not secret in a source.
+// SyslogProtocol is the transport of a syslog source.
+type SyslogProtocol string
+
+const (
+	SyslogTLS SyslogProtocol = "tls"
+	SyslogTCP SyslogProtocol = "tcp"
+	SyslogUDP SyslogProtocol = "udp"
+)
+
+// SecuritySourceSettings holds what is not secret in a source; each type and
+// access uses its own fields and leaves the others empty.
 type SecuritySourceSettings struct {
-	URL    string         `json:"url"`
-	Access CrowdSecAccess `json:"access"`
+	Access SourceAccess `json:"access"`
+	// URL is the address of a CrowdSec Local API.
+	URL string `json:"url,omitempty"`
 	// MachineID is the login of a machine account.
 	MachineID string `json:"machineId,omitempty"`
-	// CACertificate is a private authority in PEM; it replaces the ones of
-	// the system for this source.
+	// CACertificate is a private authority in PEM. For CrowdSec it replaces
+	// the ones of the system; a TLS syslog source then only accepts the
+	// senders that present a certificate of this authority.
 	CACertificate string `json:"caCertificate,omitempty"`
 	// AllowPlainHTTP records that the administrator accepted plain HTTP
 	// outside this machine.
 	AllowPlainHTTP  bool `json:"allowPlainHttp,omitempty"`
-	IntervalSeconds int  `json:"intervalSeconds"`
+	IntervalSeconds int  `json:"intervalSeconds,omitempty"`
+
+	// Path is an EVE file, as named on the supervised machine.
+	Path string `json:"path,omitempty"`
+	// Protocol, Port and Senders: syslog. Senders are the addresses and
+	// ranges allowed to send, never empty.
+	Protocol SyslogProtocol `json:"protocol,omitempty"`
+	Port     int            `json:"port,omitempty"`
+	Senders  []string       `json:"senders,omitempty"`
+	// Certificate is shown to the senders of a TLS syslog source, in PEM;
+	// its private key is the secret of the source.
+	Certificate string `json:"certificate,omitempty"`
+	// EventTypes are the types of EVE events kept besides the alerts.
+	EventTypes []SecurityEventKind `json:"eventTypes,omitempty"`
 }
 
 // SecuritySource is a configured connection to a security tool.
@@ -88,9 +132,13 @@ type SecuritySource struct {
 	Type     SecuritySourceType
 	Enabled  bool
 	Settings SecuritySourceSettings
-	// SealedSecret is the password or the API key, sealed by the secrets
-	// box with SecuritySourceAssociatedData.
+	// SealedSecret is the password, the API key or the private key, sealed
+	// by the secrets box with SecuritySourceAssociatedData; empty for a
+	// source without secret.
 	SealedSecret string
+	// Position tells where to go on reading a file; only its adapter reads
+	// it. Empty for a file never read.
+	Position string
 	SecuritySourceState
 	CreatedAt time.Time
 	UpdatedAt time.Time
@@ -98,7 +146,11 @@ type SecuritySource struct {
 
 // SecuritySourceState is the outcome of the last collections.
 type SecuritySourceState struct {
+	// LastSuccessAt is the last complete reading; for a syslog source, the
+	// last time the port was known to be open.
 	LastSuccessAt *time.Time
+	// LastReceivedAt is when Suricata last wrote or sent something.
+	LastReceivedAt *time.Time
 	// FailingSince is the first failure since the last success.
 	FailingSince    *time.Time
 	LastError       SourceErrorCode
@@ -106,6 +158,8 @@ type SecuritySourceState struct {
 	// DecisionsTruncated: the source holds more active decisions than what
 	// is read at each cycle.
 	DecisionsTruncated bool
+	// Sensor is the last report of Suricata on itself, nil without one.
+	Sensor *SuricataSensor
 }
 
 // SecuritySourceStatus is the state of a source shown to the users.
@@ -133,15 +187,26 @@ func (s SecuritySource) Status() SecuritySourceStatus {
 }
 
 // ReadsAlerts reports whether the access of the source gives its alerts.
-func (s SecuritySource) ReadsAlerts() bool { return s.Settings.Access == CrowdSecMachine }
+func (s SecuritySource) ReadsAlerts() bool { return s.Settings.Access != CrowdSecBouncer }
 
 // EventsKnown reports whether the events of the source were read at least
-// once: before, a number of events would be a false zero.
-func (s SecuritySource) EventsKnown() bool { return s.ReadsAlerts() && s.LastSuccessAt != nil }
+// once: before, a number of events would be a false zero. An open port on
+// which nothing ever came tells nothing either.
+func (s SecuritySource) EventsKnown() bool {
+	if s.Settings.Access == SuricataSyslog {
+		return s.LastReceivedAt != nil
+	}
+	return s.ReadsAlerts() && s.LastSuccessAt != nil
+}
+
+// NeedsSecret reports whether the source holds a secret.
+func (s SecuritySource) NeedsSecret() bool {
+	return s.Type == SecuritySourceCrowdSec || s.Settings.Protocol == SyslogTLS
+}
 
 // Succeeded is the state after a collection that ended well.
 func (s SecuritySourceState) Succeeded(truncated bool, now time.Time) SecuritySourceState {
-	return SecuritySourceState{LastSuccessAt: &now, DecisionsTruncated: truncated}
+	return SecuritySourceState{LastSuccessAt: &now, LastReceivedAt: s.LastReceivedAt, Sensor: s.Sensor, DecisionsTruncated: truncated}
 }
 
 // Failed is the state after a failed collection: the last success and the
@@ -173,8 +238,20 @@ func (s SecuritySource) Validate() (SecuritySource, error) {
 	if !printable(s.Name, maxSourceNameBytes) {
 		return s, invalidSource("name must be 1 to %d bytes without control characters", maxSourceNameBytes)
 	}
-	if s.Type != SecuritySourceCrowdSec {
-		return s, invalidSource("type must be crowdsec")
+	switch s.Type {
+	case SecuritySourceCrowdSec:
+		return s.validateCrowdSec()
+	case SecuritySourceSuricata:
+		return s.validateSuricata()
+	}
+	return s, invalidSource("type must be crowdsec or suricata")
+}
+
+func (s SecuritySource) validateCrowdSec() (SecuritySource, error) {
+	given := s.Settings
+	s.Settings = SecuritySourceSettings{
+		Access: given.Access, URL: given.URL, MachineID: given.MachineID, CACertificate: given.CACertificate,
+		AllowPlainHTTP: given.AllowPlainHTTP, IntervalSeconds: given.IntervalSeconds,
 	}
 	p := &s.Settings
 	address, err := canonicalSourceURL(p.URL)
@@ -223,13 +300,34 @@ func (s SecuritySource) Validate() (SecuritySource, error) {
 // of other: a stored secret never follows a change of address, account or
 // certificate authority.
 func (s SecuritySource) SameTarget(other SecuritySource) bool {
+	if s.Type == SecuritySourceSuricata {
+		// The private key belongs to its certificate, and goes nowhere.
+		return s.Type == other.Type && s.Settings.Certificate == other.Settings.Certificate
+	}
 	return s.Type == other.Type && s.Settings.URL == other.Settings.URL && s.Settings.Access == other.Settings.Access &&
 		s.Settings.MachineID == other.Settings.MachineID && s.Settings.CACertificate == other.Settings.CACertificate
 }
 
+// SameInput reports whether other goes on reading what s reads: the outcome
+// of the former collections then still speaks for it.
+func (s SecuritySource) SameInput(other SecuritySource) bool {
+	if s.Type != SecuritySourceSuricata {
+		return s.SameTarget(other)
+	}
+	a, b := s.Settings, other.Settings
+	return s.Type == other.Type && a.Access == b.Access && a.Path == b.Path && a.Protocol == b.Protocol && a.Port == b.Port
+}
+
 // SameTool reports whether both sources read the same instance of a tool,
-// whatever the account.
+// whatever the account, or the same file or port.
 func (s SecuritySource) SameTool(other SecuritySource) bool {
+	if s.Type == SecuritySourceSuricata {
+		a, b := s.Settings, other.Settings
+		if s.Type != other.Type || a.Access != b.Access {
+			return false
+		}
+		return a.Path == b.Path && a.Port == b.Port && (a.Protocol == SyslogUDP) == (b.Protocol == SyslogUDP)
+	}
 	return s.Type == other.Type && toolAddress(s.Settings.URL) == toolAddress(other.Settings.URL)
 }
 
@@ -261,8 +359,21 @@ func (s SecuritySource) Revision() SourceRevision {
 	return SourceRevision{ID: s.ID, UpdatedAt: s.UpdatedAt}
 }
 
-// ValidateSourceSecret checks a password or an API key.
-func ValidateSourceSecret(secret string) error {
+// ValidateSecret checks the secret given for the source: a password, an API
+// key, or the private key of its certificate.
+func (s SecuritySource) ValidateSecret(secret string) error {
+	if !s.NeedsSecret() {
+		return invalidSource("this source takes no secret")
+	}
+	if s.Type == SecuritySourceSuricata {
+		if len(secret) > maxPrivateKeyBytes {
+			return invalidSource("the private key must be at most %d bytes", maxPrivateKeyBytes)
+		}
+		if _, err := tls.X509KeyPair([]byte(s.Settings.Certificate), []byte(secret)); err != nil {
+			return invalidSource("the private key must be in PEM, without a passphrase, and belong to the certificate")
+		}
+		return nil
+	}
 	if !printable(secret, maxSourceSecretBytes) {
 		return invalidSource("the secret must be 1 to %d bytes without control characters", maxSourceSecretBytes)
 	}
@@ -377,6 +488,22 @@ const (
 	SourceErrInvalidAnswer  SourceErrorCode = "invalid_response"
 	// SourceErrSecrets: the secrets key is missing or changed.
 	SourceErrSecrets SourceErrorCode = "secrets"
+
+	// A file: absent, not readable by the account of MonoOps, outside of the
+	// directories of manager.yaml or not a plain file, damaged, or not one
+	// that Suricata writes.
+	SourceErrFileMissing SourceErrorCode = "file_missing"
+	SourceErrFileDenied  SourceErrorCode = "file_denied"
+	SourceErrFileRefused SourceErrorCode = "file_refused"
+	SourceErrFileRead    SourceErrorCode = "file_read"
+	SourceErrNotEVE      SourceErrorCode = "not_eve"
+	// A port: held by another program, or refused by the system.
+	SourceErrPortInUse   SourceErrorCode = "port_in_use"
+	SourceErrPortRefused SourceErrorCode = "port_refused"
+	// SourceErrCertificate: the certificate shown to the senders expired.
+	SourceErrCertificate SourceErrorCode = "certificate_expired"
+	// SourceErrSyslogDisabled: the receiver is closed in manager.yaml.
+	SourceErrSyslogDisabled SourceErrorCode = "syslog_disabled"
 )
 
 // SourceError is a failed exchange with a source: a code and the HTTP
@@ -401,9 +528,15 @@ const (
 	SourceStepCertificate    SourceTestStepName = "certificate"
 	SourceStepAuthentication SourceTestStepName = "authentication"
 	SourceStepRead           SourceTestStepName = "read"
+
+	SourceStepFile       SourceTestStepName = "file"
+	SourceStepPermission SourceTestStepName = "permission"
+	SourceStepFormat     SourceTestStepName = "format"
+	SourceStepPort       SourceTestStepName = "port"
+	SourceStepMessage    SourceTestStepName = "message"
 )
 
-// SourceTestSteps lists the steps of a test in their order.
+// SourceTestSteps lists the steps of a CrowdSec test in their order.
 var SourceTestSteps = []SourceTestStepName{SourceStepAddress, SourceStepCertificate, SourceStepAuthentication, SourceStepRead}
 
 // SourceTestStepStatus is the outcome of a step.
@@ -415,6 +548,8 @@ const (
 	// SourceStepSkipped: not reached, or without object (no certificate
 	// over plain HTTP).
 	SourceStepSkipped SourceTestStepStatus = "skipped"
+	// SourceStepWaiting: nothing came yet, which is not a failure.
+	SourceStepWaiting SourceTestStepStatus = "waiting"
 )
 
 type SourceTestStep struct {
@@ -429,6 +564,27 @@ type SourceTest struct {
 	Steps     []SourceTestStep
 	Alerts    *int
 	Decisions *int
+	// Lines counts the last lines of an EVE file read by the test.
+	Lines *int
+	// CertificateExpiresAt is the term of the certificate of a TLS source.
+	CertificateExpiresAt *time.Time
+	// LastReceivedAt is the last message of a syslog source.
+	LastReceivedAt *time.Time
+}
+
+// NewSteps builds the steps of a test that names them: the ones after a
+// failure are not checked.
+func NewSteps(steps ...SourceTestStep) []SourceTestStep {
+	failed := false
+	for i := range steps {
+		if failed {
+			steps[i] = SourceTestStep{Name: steps[i].Name, Status: SourceStepSkipped}
+		}
+		if steps[i].Error != nil {
+			steps[i].Status, failed = SourceStepFailed, true
+		}
+	}
+	return steps
 }
 
 // OK reports whether no step failed.

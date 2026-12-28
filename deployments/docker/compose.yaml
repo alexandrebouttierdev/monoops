@@ -35,8 +35,11 @@ services:
     image: ghcr.io/alexandrebouttierdev/monoops:${MONOOPS_VERSION:-latest}
     depends_on: [docker-proxy]
     # Lecture des journaux de la machine : numéro de son groupe systemd-journal.
+    # Lecture du fichier EVE de Suricata : numéro du groupe de ce fichier. Les
+    # deux valeurs par défaut n'ouvrent rien et doivent rester différentes.
     group_add:
       - "${JOURNAL_GID:-10001}"
+      - "${EVE_GID:-10002}"
     # Interfaces réseau et nom de la machine, et non ceux d'un conteneur.
     # L'interface répond donc sur le port 8080 de la machine, comme en natif.
     network_mode: host

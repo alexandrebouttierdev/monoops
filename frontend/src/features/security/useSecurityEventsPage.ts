@@ -8,17 +8,24 @@ import { useSession } from '../../hooks/useSession'
 import {
   getSecurityEvent,
   listSecurityEvents,
+  type SecurityEventKind,
+  type SecuritySourceType,
   type SecurityWindowName,
 } from '../../lib/api/securityModule'
 import { useRefreshInterval } from '../../lib/refresh'
 import { canManageSecurity } from '../../lib/roles'
 import {
   eventFields,
+  eventLook,
+  eventNote,
   eventRow,
   filterSeverities,
+  keptRecords,
   plural,
+  rawNote,
+  recordNames,
   severityFilters,
-  severityLook,
+  toolNames,
   windowStart,
   type SeverityFilter,
 } from '../../lib/securityModule'
@@ -29,6 +36,12 @@ export const eventWindows: ReadonlyArray<{ value: SecurityWindowName; label: str
   { value: '24h', label: '24 heures' },
   { value: '7d', label: '7 jours' },
   { value: '30d', label: '30 jours' },
+]
+
+const toolFilters: ReadonlyArray<{ value: SecuritySourceType | ''; label: string }> = [
+  { value: '', label: 'Toutes' },
+  { value: 'crowdsec', label: toolNames.crowdsec },
+  { value: 'suricata', label: toolNames.suricata },
 ]
 
 /**
@@ -47,6 +60,10 @@ export function useSecurityEventsPage() {
     severityFilters.find((filter) => filter.value === params.get('severity'))?.value ?? 'all'
   const window: SecurityWindowName =
     eventWindows.find((option) => option.value === params.get('period'))?.value ?? '7d'
+  const tool = toolFilters.find((filter) => filter.value === params.get('tool'))?.value ?? ''
+  const records = keptRecords(sources.sources)
+  const typed = params.get('kind') ?? ''
+  const kind: SecurityEventKind = typed in recordNames ? (typed as SecurityEventKind) : 'alert'
   const selected = params.get('event')
 
   const change = (values: Record<string, string>, replace: boolean) =>
@@ -63,9 +80,11 @@ export function useSecurityEventsPage() {
     )
 
   const events = useInfiniteQuery({
-    queryKey: [...securityModuleQueryKey, 'events', window, severity, settledSearch],
+    queryKey: [...securityModuleQueryKey, 'events', window, severity, tool, kind, settledSearch],
     queryFn: ({ pageParam }) =>
       listSecurityEvents({
+        kinds: [kind],
+        ...(tool && { sourceType: tool }),
         severities: filterSeverities(severity),
         search: settledSearch,
         from: windowStart(window, new Date()),
@@ -104,8 +123,24 @@ export function useSecurityEventsPage() {
     window,
     setWindow: (value: string) => change({ period: value }, true),
     windows: eventWindows,
-    filtered: search !== '' || severity !== 'all',
-    clearFilters: () => change({ q: '', severity: '' }, true),
+    tool,
+    setTool: (value: string) => change({ tool: value }, true),
+    /** Nothing to choose with a single tool. */
+    tools: sources.tools.crowdsec && sources.tools.suricata ? toolFilters : null,
+    kind,
+    setKind: (value: string) => change({ kind: value === 'alert' ? '' : value }, true),
+    /** Only once a source keeps records of the traffic, which are not alerts. */
+    kinds:
+      records.length > 0 || kind !== 'alert'
+        ? [
+            { value: 'alert', label: 'Alertes' },
+            ...(Object.keys(recordNames) as Array<keyof typeof recordNames>)
+              .filter((record) => records.includes(record) || record === kind)
+              .map((record) => ({ value: record, label: recordNames[record].many })),
+          ]
+        : null,
+    filtered: search !== '' || severity !== 'all' || tool !== '' || kind !== 'alert',
+    clearFilters: () => change({ q: '', severity: '', tool: '', kind: '' }, true),
     rows: rows.map((row) => ({ ...row, selected: row.id === selected })),
     count: `${plural(rows.length, 'événement affiché', 'événements affichés')}`,
     hasMore: events.hasNextPage,
@@ -120,18 +155,14 @@ export function useSecurityEventsPage() {
             close: () => change({ event: '' }, true),
             event: event && {
               title: event.title,
-              severity: severityLook(event.severity),
+              severity: eventLook(event),
               fields: eventFields(event),
               message: event.message,
-              note:
-                event.action === 'simulation'
-                  ? 'Scénario en simulation : CrowdSec l’a signalé sans prendre de mesure.'
-                  : event.action
-                    ? 'La décision vient de CrowdSec. MonoOps ne peut ni la lever ni la prolonger.'
-                    : 'CrowdSec a signalé cette activité sans prendre de décision.',
+              note: eventNote(event),
+              rawNote: rawNote(event.sourceType),
               raw: event.raw === null ? null : JSON.stringify(event.raw, null, 2),
               sameAddress: address
-                ? () => change({ q: address, severity: '', event: '' }, false)
+                ? () => change({ q: address, severity: '', tool: '', event: '' }, false)
                 : null,
             },
           },

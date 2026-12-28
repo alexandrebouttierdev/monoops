@@ -105,6 +105,7 @@ type sourceFixture struct {
 	store   *sqlite.SecurityEventStore
 	audits  *sqlite.AuditRepository
 	api     *fakeCrowdSec
+	eve     *fakeSuricata
 	logs    *observer.ObservedLogs
 	now     time.Time
 }
@@ -123,9 +124,9 @@ func newSourceFixture(t *testing.T) *sourceFixture {
 	core, logs := observer.New(zap.DebugLevel)
 	f := &sourceFixture{
 		repo: sqlite.NewSecuritySourceRepository(database.Client()), store: sqlite.NewSecurityEventStore(database),
-		audits: sqlite.NewAuditRepository(database.Client()), api: &fakeCrowdSec{}, logs: logs, now: sourceBase,
+		audits: sqlite.NewAuditRepository(database.Client()), api: &fakeCrowdSec{}, eve: &fakeSuricata{}, logs: logs, now: sourceBase,
 	}
-	f.sources = NewSecuritySourceUsecase(f.repo, f.store, f.api, fakeBox{}, f.audits, zap.New(core))
+	f.sources = NewSecuritySourceUsecase(f.repo, f.store, f.api, f.eve, fakeBox{}, f.audits, zap.New(core))
 	f.events = NewSecurityEventUsecase(f.repo, f.store)
 	f.sources.now = func() time.Time { return f.now }
 	f.events.now = f.sources.now

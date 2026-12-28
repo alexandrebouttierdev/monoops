@@ -159,6 +159,13 @@ export const router = createBrowserRouter([
         ),
       },
       {
+        path: '/security/suricata',
+        lazy: page(
+          () => import('../features/security/SuricataPage'),
+          (m) => m.SuricataPage,
+        ),
+      },
+      {
         path: '/security/sources',
         lazy: page(
           () => import('../features/security/SecuritySourcesPage'),

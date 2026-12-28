@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"net/url"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -54,6 +55,11 @@ type Config struct {
 	// it: "/" for a native installation, the directory where the root of the
 	// machine is mounted, read-only, in a container.
 	HostRoot string
+	// EVEDirectories are the directories of the machine whose files a
+	// Suricata source may read, and SyslogEnabled lets a source open a port:
+	// an administrator of MonoOps chooses among what this file allows.
+	EVEDirectories []string
+	SyslogEnabled  bool
 }
 
 // InContainer tells whether the Manager runs in a container: the units it
@@ -123,6 +129,10 @@ func LoadConfig() (Config, error) {
 	v.SetDefault("webauthn_rp_id", "")
 	v.SetDefault("webauthn_rp_name", "MonoOps")
 	v.SetDefault("webauthn_origins", []string{})
+	// Suricata (docs/SECURITY_MODULE.md): MONOOPS_SECURITY_EVE_DIRECTORIES
+	// separates the directories by spaces.
+	v.SetDefault("security_eve_directories", []string{"/var/log/suricata"})
+	v.SetDefault("security_syslog_enabled", false)
 	// The container image sets it to /host (deployments/docker).
 	v.SetDefault("host_root", "/")
 
@@ -165,6 +175,8 @@ func LoadConfig() (Config, error) {
 		WebAuthnRPName:                 strings.TrimSpace(v.GetString("webauthn_rp_name")),
 		WebAuthnOrigins:                v.GetStringSlice("webauthn_origins"),
 		HostRoot:                       v.GetString("host_root"),
+		EVEDirectories:                 v.GetStringSlice("security_eve_directories"),
+		SyslogEnabled:                  v.GetBool("security_syslog_enabled"),
 	}
 	if config.TLSCertFile != "" {
 		config.SessionSecure = true
@@ -240,6 +252,11 @@ func (c Config) Validate() error {
 	}
 	if !filepath.IsAbs(c.HostRoot) {
 		return fmt.Errorf("host_root must be absolute")
+	}
+	for _, directory := range c.EVEDirectories {
+		if !path.IsAbs(directory) || path.Clean(directory) != directory || directory == "/" {
+			return fmt.Errorf("security_eve_directories: %q must be an absolute path without . nor .., and not /", directory)
+		}
 	}
 	return c.validateWebAuthn()
 }

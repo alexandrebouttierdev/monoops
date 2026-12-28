@@ -67,7 +67,7 @@ func (r *SecuritySourceRepository) CreateSecuritySource(ctx context.Context, sou
 		}
 		if err := tx.SecuritySource.Create().
 			SetID(source.ID).SetName(source.Name).SetType(string(source.Type)).SetEnabled(source.Enabled).
-			SetSettings(string(settings)).SetSecret(source.SealedSecret).
+			SetSettings(string(settings)).SetSecret(source.SealedSecret).SetPosition(source.Position).
 			SetCreatedAt(source.CreatedAt.UTC()).SetUpdatedAt(source.UpdatedAt.UTC()).
 			Exec(ctx); err != nil {
 			return fmt.Errorf("create security source: %w", err)
@@ -85,7 +85,14 @@ func (r *SecuritySourceRepository) UpdateSecuritySource(ctx context.Context, sou
 		update := tx.SecuritySource.Update().Where(entsource.ID(source.ID)).
 			SetName(source.Name).SetEnabled(source.Enabled).SetSettings(string(settings)).
 			SetSecret(source.SealedSecret).SetUpdatedAt(source.UpdatedAt.UTC())
-		setSourceState(update, source.SecuritySourceState)
+		if source.Position == "" {
+			// Otherwise it is left as the collection wrote it, maybe since
+			// the source was read.
+			update.SetPosition("")
+		}
+		if err := setSourceState(update, source.SecuritySourceState); err != nil {
+			return err
+		}
 		updated, err := update.Save(ctx)
 		if err != nil {
 			return fmt.Errorf("update security source: %w", err)
@@ -113,15 +120,31 @@ func (r *SecuritySourceRepository) DeleteSecuritySource(ctx context.Context, id 
 
 func (r *SecuritySourceRepository) RecordSourceState(ctx context.Context, revision domain.SourceRevision, state domain.SecuritySourceState) error {
 	update := r.client.SecuritySource.Update().Where(entsource.ID(revision.ID), entsource.UpdatedAt(revision.UpdatedAt.UTC()))
-	setSourceState(update, state)
+	if err := setSourceState(update, state); err != nil {
+		return err
+	}
 	if _, err := update.Save(ctx); err != nil {
 		return fmt.Errorf("record security source state: %w", err)
 	}
 	return nil
 }
 
-func setSourceState(update *ent.SecuritySourceUpdate, state domain.SecuritySourceState) {
+func setSourceState(update *ent.SecuritySourceUpdate, state domain.SecuritySourceState) error {
 	update.SetDecisionsTruncated(state.DecisionsTruncated)
+	sensor := ""
+	if state.Sensor != nil {
+		encoded, err := json.Marshal(state.Sensor)
+		if err != nil {
+			return fmt.Errorf("encode security source sensor: %w", err)
+		}
+		sensor = string(encoded)
+	}
+	update.SetSensor(sensor)
+	if state.LastReceivedAt == nil {
+		update.ClearLastReceivedAt()
+	} else {
+		update.SetLastReceivedAt(state.LastReceivedAt.UTC())
+	}
 	if state.LastSuccessAt == nil {
 		update.ClearLastSuccessAt()
 	} else {
@@ -129,7 +152,7 @@ func setSourceState(update *ent.SecuritySourceUpdate, state domain.SecuritySourc
 	}
 	if state.FailingSince == nil {
 		update.ClearFailingSince().ClearLastError().ClearLastErrorStatus()
-		return
+		return nil
 	}
 	update.SetFailingSince(state.FailingSince.UTC()).SetLastError(string(state.LastError))
 	if state.LastErrorStatus == 0 {
@@ -137,6 +160,7 @@ func setSourceState(update *ent.SecuritySourceUpdate, state domain.SecuritySourc
 	} else {
 		update.SetLastErrorStatus(state.LastErrorStatus)
 	}
+	return nil
 }
 
 func (r *SecuritySourceRepository) SecurityRetentionDays(ctx context.Context) (*int, error) {
@@ -168,9 +192,9 @@ func (r *SecuritySourceRepository) SetSecurityRetentionDays(ctx context.Context,
 func securitySourceDomain(record *ent.SecuritySource) (domain.SecuritySource, error) {
 	source := domain.SecuritySource{
 		ID: record.ID, Name: record.Name, Type: domain.SecuritySourceType(record.Type), Enabled: record.Enabled,
-		SealedSecret: record.Secret,
+		SealedSecret: record.Secret, Position: record.Position,
 		SecuritySourceState: domain.SecuritySourceState{
-			LastSuccessAt: record.LastSuccessAt, FailingSince: record.FailingSince, DecisionsTruncated: record.DecisionsTruncated,
+			LastSuccessAt: record.LastSuccessAt, LastReceivedAt: record.LastReceivedAt, FailingSince: record.FailingSince, DecisionsTruncated: record.DecisionsTruncated,
 		},
 		CreatedAt: record.CreatedAt, UpdatedAt: record.UpdatedAt,
 	}
@@ -179,6 +203,12 @@ func securitySourceDomain(record *ent.SecuritySource) (domain.SecuritySource, er
 	}
 	if record.LastErrorStatus != nil {
 		source.LastErrorStatus = *record.LastErrorStatus
+	}
+	if record.Sensor != "" {
+		source.Sensor = &domain.SuricataSensor{}
+		if err := json.Unmarshal([]byte(record.Sensor), source.Sensor); err != nil {
+			return domain.SecuritySource{}, fmt.Errorf("decode the sensor of security source %s: %w", record.ID, err)
+		}
 	}
 	if err := json.Unmarshal([]byte(record.Settings), &source.Settings); err != nil {
 		return domain.SecuritySource{}, fmt.Errorf("decode security source %s: %w", record.ID, err)

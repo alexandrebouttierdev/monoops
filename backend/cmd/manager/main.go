@@ -24,6 +24,7 @@ import (
 	"monoops/backend/internal/adapters/secretbox"
 	"monoops/backend/internal/adapters/sqlite"
 	"monoops/backend/internal/adapters/sshkey"
+	"monoops/backend/internal/adapters/suricata"
 	"monoops/backend/internal/adapters/systemd"
 	"monoops/backend/internal/adapters/systemsettings"
 	"monoops/backend/internal/adapters/updateunit"
@@ -202,7 +203,8 @@ func main() {
 		sourceRepository := sqlite.NewSecuritySourceRepository(database.Client())
 		securityEventStore := sqlite.NewSecurityEventStore(database)
 		securityEventUsecase = usecase.NewSecurityEventUsecase(sourceRepository, securityEventStore)
-		securitySourceUsecase = usecase.NewSecuritySourceUsecase(sourceRepository, securityEventStore, crowdsec.New(), secretBox,
+		securitySourceUsecase = usecase.NewSecuritySourceUsecase(sourceRepository, securityEventStore, crowdsec.New(),
+			suricata.New(suricata.Config{HostRoot: config.HostRoot, Directories: config.EVEDirectories, Syslog: config.SyslogEnabled}), secretBox,
 			sqlite.NewAuditRepository(database.Client()), logger)
 		securityDone = make(chan struct{})
 		go func() {

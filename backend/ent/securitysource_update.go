@@ -98,6 +98,20 @@ func (_u *SecuritySourceUpdate) SetNillableSecret(v *string) *SecuritySourceUpda
 	return _u
 }
 
+// SetPosition sets the "position" field.
+func (_u *SecuritySourceUpdate) SetPosition(v string) *SecuritySourceUpdate {
+	_u.mutation.SetPosition(v)
+	return _u
+}
+
+// SetNillablePosition sets the "position" field if the given value is not nil.
+func (_u *SecuritySourceUpdate) SetNillablePosition(v *string) *SecuritySourceUpdate {
+	if v != nil {
+		_u.SetPosition(*v)
+	}
+	return _u
+}
+
 // SetLastSuccessAt sets the "last_success_at" field.
 func (_u *SecuritySourceUpdate) SetLastSuccessAt(v time.Time) *SecuritySourceUpdate {
 	_u.mutation.SetLastSuccessAt(v)
@@ -115,6 +129,26 @@ func (_u *SecuritySourceUpdate) SetNillableLastSuccessAt(v *time.Time) *Security
 // ClearLastSuccessAt clears the value of the "last_success_at" field.
 func (_u *SecuritySourceUpdate) ClearLastSuccessAt() *SecuritySourceUpdate {
 	_u.mutation.ClearLastSuccessAt()
+	return _u
+}
+
+// SetLastReceivedAt sets the "last_received_at" field.
+func (_u *SecuritySourceUpdate) SetLastReceivedAt(v time.Time) *SecuritySourceUpdate {
+	_u.mutation.SetLastReceivedAt(v)
+	return _u
+}
+
+// SetNillableLastReceivedAt sets the "last_received_at" field if the given value is not nil.
+func (_u *SecuritySourceUpdate) SetNillableLastReceivedAt(v *time.Time) *SecuritySourceUpdate {
+	if v != nil {
+		_u.SetLastReceivedAt(*v)
+	}
+	return _u
+}
+
+// ClearLastReceivedAt clears the value of the "last_received_at" field.
+func (_u *SecuritySourceUpdate) ClearLastReceivedAt() *SecuritySourceUpdate {
+	_u.mutation.ClearLastReceivedAt()
 	return _u
 }
 
@@ -199,6 +233,20 @@ func (_u *SecuritySourceUpdate) SetNillableDecisionsTruncated(v *bool) *Security
 	return _u
 }
 
+// SetSensor sets the "sensor" field.
+func (_u *SecuritySourceUpdate) SetSensor(v string) *SecuritySourceUpdate {
+	_u.mutation.SetSensor(v)
+	return _u
+}
+
+// SetNillableSensor sets the "sensor" field if the given value is not nil.
+func (_u *SecuritySourceUpdate) SetNillableSensor(v *string) *SecuritySourceUpdate {
+	if v != nil {
+		_u.SetSensor(*v)
+	}
+	return _u
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (_u *SecuritySourceUpdate) SetCreatedAt(v time.Time) *SecuritySourceUpdate {
 	_u.mutation.SetCreatedAt(v)
@@ -271,11 +319,6 @@ func (_u *SecuritySourceUpdate) check() error {
 			return &ValidationError{Name: "type", err: fmt.Errorf(`ent: validator failed for field "SecuritySource.type": %w`, err)}
 		}
 	}
-	if v, ok := _u.mutation.Secret(); ok {
-		if err := securitysource.SecretValidator(v); err != nil {
-			return &ValidationError{Name: "secret", err: fmt.Errorf(`ent: validator failed for field "SecuritySource.secret": %w`, err)}
-		}
-	}
 	return nil
 }
 
@@ -306,11 +349,20 @@ func (_u *SecuritySourceUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.Secret(); ok {
 		_spec.SetField(securitysource.FieldSecret, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.Position(); ok {
+		_spec.SetField(securitysource.FieldPosition, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.LastSuccessAt(); ok {
 		_spec.SetField(securitysource.FieldLastSuccessAt, field.TypeTime, value)
 	}
 	if _u.mutation.LastSuccessAtCleared() {
 		_spec.ClearField(securitysource.FieldLastSuccessAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.LastReceivedAt(); ok {
+		_spec.SetField(securitysource.FieldLastReceivedAt, field.TypeTime, value)
+	}
+	if _u.mutation.LastReceivedAtCleared() {
+		_spec.ClearField(securitysource.FieldLastReceivedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.FailingSince(); ok {
 		_spec.SetField(securitysource.FieldFailingSince, field.TypeTime, value)
@@ -335,6 +387,9 @@ func (_u *SecuritySourceUpdate) sqlSave(ctx context.Context) (_node int, err err
 	}
 	if value, ok := _u.mutation.DecisionsTruncated(); ok {
 		_spec.SetField(securitysource.FieldDecisionsTruncated, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.Sensor(); ok {
+		_spec.SetField(securitysource.FieldSensor, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.CreatedAt(); ok {
 		_spec.SetField(securitysource.FieldCreatedAt, field.TypeTime, value)
@@ -432,6 +487,20 @@ func (_u *SecuritySourceUpdateOne) SetNillableSecret(v *string) *SecuritySourceU
 	return _u
 }
 
+// SetPosition sets the "position" field.
+func (_u *SecuritySourceUpdateOne) SetPosition(v string) *SecuritySourceUpdateOne {
+	_u.mutation.SetPosition(v)
+	return _u
+}
+
+// SetNillablePosition sets the "position" field if the given value is not nil.
+func (_u *SecuritySourceUpdateOne) SetNillablePosition(v *string) *SecuritySourceUpdateOne {
+	if v != nil {
+		_u.SetPosition(*v)
+	}
+	return _u
+}
+
 // SetLastSuccessAt sets the "last_success_at" field.
 func (_u *SecuritySourceUpdateOne) SetLastSuccessAt(v time.Time) *SecuritySourceUpdateOne {
 	_u.mutation.SetLastSuccessAt(v)
@@ -449,6 +518,26 @@ func (_u *SecuritySourceUpdateOne) SetNillableLastSuccessAt(v *time.Time) *Secur
 // ClearLastSuccessAt clears the value of the "last_success_at" field.
 func (_u *SecuritySourceUpdateOne) ClearLastSuccessAt() *SecuritySourceUpdateOne {
 	_u.mutation.ClearLastSuccessAt()
+	return _u
+}
+
+// SetLastReceivedAt sets the "last_received_at" field.
+func (_u *SecuritySourceUpdateOne) SetLastReceivedAt(v time.Time) *SecuritySourceUpdateOne {
+	_u.mutation.SetLastReceivedAt(v)
+	return _u
+}
+
+// SetNillableLastReceivedAt sets the "last_received_at" field if the given value is not nil.
+func (_u *SecuritySourceUpdateOne) SetNillableLastReceivedAt(v *time.Time) *SecuritySourceUpdateOne {
+	if v != nil {
+		_u.SetLastReceivedAt(*v)
+	}
+	return _u
+}
+
+// ClearLastReceivedAt clears the value of the "last_received_at" field.
+func (_u *SecuritySourceUpdateOne) ClearLastReceivedAt() *SecuritySourceUpdateOne {
+	_u.mutation.ClearLastReceivedAt()
 	return _u
 }
 
@@ -529,6 +618,20 @@ func (_u *SecuritySourceUpdateOne) SetDecisionsTruncated(v bool) *SecuritySource
 func (_u *SecuritySourceUpdateOne) SetNillableDecisionsTruncated(v *bool) *SecuritySourceUpdateOne {
 	if v != nil {
 		_u.SetDecisionsTruncated(*v)
+	}
+	return _u
+}
+
+// SetSensor sets the "sensor" field.
+func (_u *SecuritySourceUpdateOne) SetSensor(v string) *SecuritySourceUpdateOne {
+	_u.mutation.SetSensor(v)
+	return _u
+}
+
+// SetNillableSensor sets the "sensor" field if the given value is not nil.
+func (_u *SecuritySourceUpdateOne) SetNillableSensor(v *string) *SecuritySourceUpdateOne {
+	if v != nil {
+		_u.SetSensor(*v)
 	}
 	return _u
 }
@@ -618,11 +721,6 @@ func (_u *SecuritySourceUpdateOne) check() error {
 			return &ValidationError{Name: "type", err: fmt.Errorf(`ent: validator failed for field "SecuritySource.type": %w`, err)}
 		}
 	}
-	if v, ok := _u.mutation.Secret(); ok {
-		if err := securitysource.SecretValidator(v); err != nil {
-			return &ValidationError{Name: "secret", err: fmt.Errorf(`ent: validator failed for field "SecuritySource.secret": %w`, err)}
-		}
-	}
 	return nil
 }
 
@@ -670,11 +768,20 @@ func (_u *SecuritySourceUpdateOne) sqlSave(ctx context.Context) (_node *Security
 	if value, ok := _u.mutation.Secret(); ok {
 		_spec.SetField(securitysource.FieldSecret, field.TypeString, value)
 	}
+	if value, ok := _u.mutation.Position(); ok {
+		_spec.SetField(securitysource.FieldPosition, field.TypeString, value)
+	}
 	if value, ok := _u.mutation.LastSuccessAt(); ok {
 		_spec.SetField(securitysource.FieldLastSuccessAt, field.TypeTime, value)
 	}
 	if _u.mutation.LastSuccessAtCleared() {
 		_spec.ClearField(securitysource.FieldLastSuccessAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.LastReceivedAt(); ok {
+		_spec.SetField(securitysource.FieldLastReceivedAt, field.TypeTime, value)
+	}
+	if _u.mutation.LastReceivedAtCleared() {
+		_spec.ClearField(securitysource.FieldLastReceivedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.FailingSince(); ok {
 		_spec.SetField(securitysource.FieldFailingSince, field.TypeTime, value)
@@ -699,6 +806,9 @@ func (_u *SecuritySourceUpdateOne) sqlSave(ctx context.Context) (_node *Security
 	}
 	if value, ok := _u.mutation.DecisionsTruncated(); ok {
 		_spec.SetField(securitysource.FieldDecisionsTruncated, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.Sensor(); ok {
+		_spec.SetField(securitysource.FieldSensor, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.CreatedAt(); ok {
 		_spec.SetField(securitysource.FieldCreatedAt, field.TypeTime, value)

@@ -8,7 +8,14 @@ import type { Alert } from '../../lib/api/alerts'
 import type { ContainerInfo } from '../../lib/api/monitoring'
 import { RefreshProvider } from '../../lib/refresh'
 import { ThemeProvider } from '../../lib/theme'
-import { securityOverview, securitySource } from '../../test/security'
+import {
+  securityOverview,
+  securitySource,
+  sourceList,
+  suricataEvent,
+  suricataSummary,
+  syslogSource,
+} from '../../test/security'
 import { DashboardPage } from './DashboardPage'
 
 vi.mock('../../hooks/useSession', () => ({
@@ -159,7 +166,7 @@ beforeEach(() => {
     '/alert-rules': { body: { rules: [], catalog: {} } },
     '/settings': { body: { metricsRetentionDays: 7 } },
     '/security/sources': {
-      body: { sources: [], secretsAvailable: true, retentionDays: 30, maxEvents: 50_000 },
+      body: sourceList([]),
     },
     '/system/units': {
       body: {
@@ -322,12 +329,7 @@ describe('DashboardPage', () => {
 
   it('stays the same page while no security source is enabled', async () => {
     answers['/security/sources'] = {
-      body: {
-        sources: [securitySource({ enabled: false, status: 'disabled' })],
-        secretsAvailable: true,
-        retentionDays: 30,
-        maxEvents: 50_000,
-      },
+      body: sourceList([securitySource({ enabled: false, status: 'disabled' })]),
     }
     show()
     await title('Tout fonctionne')
@@ -339,18 +341,57 @@ describe('DashboardPage', () => {
 
   it('adds what CrowdSec reports once it is connected', async () => {
     answers['/security/sources'] = {
-      body: {
-        sources: [securitySource()],
-        secretsAvailable: true,
-        retentionDays: 30,
-        maxEvents: 50_000,
-      },
+      body: sourceList([securitySource()]),
     }
     answers['/security/overview'] = { body: securityOverview() }
     show()
     const section = await screen.findByRole('region', { name: 'Sécurité' })
     expect(await within(section).findByText('Décisions actives')).toBeInTheDocument()
     expect(within(section).getByRole('link', { name: /203\.0\.113\.45/ })).toBeInTheDocument()
+  })
+
+  it('shows Suricata alone, with its severities and its last detections', async () => {
+    answers['/security/sources'] = { body: sourceList([syslogSource()]) }
+    answers['/security/overview'] = {
+      body: securityOverview({
+        sources: [syslogSource()],
+        crowdsec: null,
+        suricata: suricataSummary,
+        latestEvents: [suricataEvent()],
+      }),
+    }
+    show()
+    const section = within(await screen.findByRole('region', { name: 'Sécurité' }))
+    const block = within(await section.findByRole('region', { name: 'Suricata' }))
+    expect(block.getByText('171')).toBeInTheDocument()
+    expect(section.getByRole('region', { name: 'Dernières détections' })).toHaveTextContent('log4j')
+    expect(section.queryByRole('region', { name: 'CrowdSec' })).not.toBeInTheDocument()
+    expect(section.queryByText(/Deux outils/)).not.toBeInTheDocument()
+  })
+
+  it('puts both tools side by side without adding them up as attacks', async () => {
+    const both = [
+      securitySource(),
+      syslogSource({ status: 'error', failingSince: new Date().toISOString() }),
+    ]
+    answers['/security/sources'] = { body: sourceList(both) }
+    const [timeline] = securityOverview().timelines
+    answers['/security/overview'] = {
+      body: securityOverview({
+        sources: both,
+        suricata: suricataSummary,
+        timelines: [timeline, { ...timeline, sourceId: 'fw', total: 375 }],
+        seriousEvents: { count: 6, events: [suricataEvent()] },
+      }),
+    }
+    show()
+    const section = within(await screen.findByRole('region', { name: 'Sécurité' }))
+    const total = await section.findByRole('region', { name: '412 événements' })
+    expect(total).toHaveTextContent('Deux outils peuvent signaler le même incident.')
+    expect(section.getByText('1 source en erreur')).toBeInTheDocument()
+    expect(section.getByRole('link', { name: 'Voir les 6' })).toBeInTheDocument()
+    expect(section.getByRole('region', { name: 'CrowdSec' })).toBeInTheDocument()
+    expect(section.getByRole('region', { name: 'Suricata' })).toBeInTheDocument()
   })
 
   it('offers only the ranges the retention covers', async () => {

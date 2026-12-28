@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import {
   crowdSecSummary,
+  eveSource,
   securityBar,
   securityDecision,
   securityEvent,
   securityOverview,
   securitySource,
+  suricataEvent,
+  suricataSummary,
+  syslogSource,
 } from '../test/security'
 import {
   barSeries,
@@ -16,23 +20,22 @@ import {
   decisionRow,
   decisionsHeadline,
   eventFields,
+  eventLook,
+  eventNote,
   eventRow,
+  eventsPath,
   eventTotals,
+  failingSources,
   filterSeverities,
-  keepsSecret,
+  keptRecords,
   overviewHeadline,
-  preparation,
   rankedItems,
   shortDuration,
-  sourceInput,
+  sourceKind,
   sourceProblem,
   sourceState,
-  sourceToValues,
-  testSteps,
-  testVerdict,
   toolState,
 } from './securityModule'
-import type { SourceTest } from './api/securityModule'
 
 const now = new Date('2026-12-27T20:00:00Z')
 const ago = (seconds: number) => new Date(now.getTime() - seconds * 1000).toISOString()
@@ -69,6 +72,32 @@ describe('durations and states', () => {
       label: 'En erreur',
       detail: 'depuis 8 min',
     })
+  })
+
+  it('tells an open port, a calm network and a source that works apart', () => {
+    const received = (seconds: number) => syslogSource({ lastReceivedAt: ago(seconds) })
+    expect(sourceState(syslogSource({ lastReceivedAt: null }), now)).toEqual({
+      tone: 'neutral',
+      label: 'Port ouvert',
+      detail: 'en attente du premier message',
+    })
+    expect(sourceState(received(40), now).detail).toBe('reçu il y a 40 s')
+    expect(sourceState(received(6 * 3600), now)).toEqual({
+      tone: 'warning',
+      label: 'Rien reçu',
+      detail: 'depuis 6 h',
+    })
+    // A file is read even when nothing is written to it.
+    expect(
+      sourceState(eveSource({ lastReceivedAt: null, lastSuccessAt: ago(9) }), now),
+    ).toMatchObject({ tone: 'success', detail: 'lue il y a 9 s' })
+    expect([syslogSource(), eveSource(), securitySource()].map(sourceKind)).toEqual([
+      'Suricata, syslog TLS',
+      'Suricata, fichier EVE',
+      'CrowdSec, compte Machine',
+    ])
+    expect(failingSources([failing, syslogSource()])?.label).toBe('1 source en erreur')
+    expect(failingSources([syslogSource()])).toBeNull()
   })
 
   it('sums up the sources of a tool without hiding the one that fails', () => {
@@ -168,6 +197,32 @@ describe('headlines', () => {
     ).toBe('Aucun événement sur 24 h')
   })
 
+  it('tells which tool gives the severities', () => {
+    const both = (counts: Parameters<typeof securityBar>[0]) =>
+      overviewHeadline(
+        securityOverview({
+          sources: [securitySource(), syslogSource()],
+          suricata: suricataSummary,
+          timelines: [
+            { sourceId: 's1', total: 3, bars: [securityBar({ none: 3 })] },
+            { sourceId: 'fw', total: 6, bars: [securityBar(counts)] },
+          ],
+        }),
+      )
+    expect(both({ critical: 1, high: 5 })).toEqual({
+      title: '6 événements graves sur 24 h',
+      text: '1 critique et 5 élevés. Tous relevés par Suricata. CrowdSec ne donne pas de sévérité à ses alertes.',
+    })
+    expect(both({ low: 6 }).text).toMatch(/^Suricata n’en signale aucun de critique/)
+    const waiting = securityOverview({
+      sources: [syslogSource({ lastReceivedAt: null })],
+      timelines: [],
+      crowdsec: null,
+      suricata: { ...suricataSummary, alerts: null },
+    })
+    expect(overviewHeadline(waiting).title).toBe('En attente du premier message')
+  })
+
   it('speaks of the decisions when a bouncer key gives nothing else', () => {
     expect(
       overviewHeadline(
@@ -255,6 +310,52 @@ describe('events and decisions', () => {
     expect(eventFields(securityEvent({ action: null })).at(-1)?.value).toBe('Aucune')
   })
 
+  it('details an alert of the network from its origin to its target', () => {
+    const event = suricataEvent()
+    expect(eventRow(event, now)).toMatchObject({
+      detail: 'Pare-feu, Attempted Administrator Privilege Gain',
+      address: '203.0.113.45',
+      target: '192.0.2.10:443',
+    })
+    expect(eventFields(event).map((field) => [field.label, field.value])).toEqual([
+      ['Source', 'Pare-feu (Suricata)'],
+      ['Signalé le', expect.any(String)],
+      ['Origine', '203.0.113.45:51234'],
+      ['Destination', '192.0.2.10:443'],
+      ['Protocole', 'TCP, http'],
+      ['Catégorie', 'Attempted Administrator Privilege Gain'],
+      ['Signature', 'SID 2034647'],
+      ['Priorité', '1 dans Suricata'],
+      ['Trafic', 'Laissé passer'],
+    ])
+    expect(
+      eventRow(suricataEvent({ targetAddress: '2001:db8::1', targetPort: 443 }), now).target,
+    ).toBe('[2001:db8::1]:443')
+    expect(eventNote(event)).toMatch(/sans le bloquer/)
+    expect(eventNote(suricataEvent({ action: 'blocked' }))).toMatch(/^Suricata a bloqué/)
+  })
+
+  it('never shows a record of the traffic as an alert', () => {
+    const record = suricataEvent({ kind: 'dns', severity: 'none', category: null, action: null })
+    expect(eventLook(record)).toMatchObject({ label: 'Requête DNS', known: false })
+    expect(eventNote(record)).toMatch(/ce n’est pas une alerte/)
+    expect(eventFields(record).map((field) => field.label)).not.toContain('Catégorie')
+    // The statistics are not stored one by one.
+    expect(keptRecords([syslogSource({ eventTypes: ['stats', 'tls', 'dns'] })])).toEqual([
+      'dns',
+      'tls',
+    ])
+  })
+
+  it('leads to a search the server accepts', () => {
+    expect(eventsPath({})).toBe('/security/events')
+    expect(eventsPath({ severity: 'severe', tool: 'suricata', period: '24h' })).toBe(
+      '/security/events?severity=severe&tool=suricata&period=24h',
+    )
+    const long = new URLSearchParams(eventsPath({ search: 'é'.repeat(80) }).split('?')[1])
+    expect(long.get('q')).toBe('é'.repeat(50))
+  })
+
   it('writes the time left and tells a decision typed by hand', () => {
     const at = (seconds: number) => new Date(now.getTime() + seconds * 1000).toISOString()
     expect(decisionRow(securityDecision({ expiresAt: at(7500) }), now)).toMatchObject({
@@ -269,64 +370,5 @@ describe('events and decisions', () => {
         now,
       ),
     ).toMatchObject({ scenario: null, remaining: 'expirée' })
-  })
-})
-
-describe('form of a source', () => {
-  const source = securitySource()
-
-  it('sends the secret only when it was typed', () => {
-    const values = sourceToValues(source)
-    expect(sourceInput(values)).not.toHaveProperty('secret')
-    expect(sourceInput({ ...values, secret: 'x' }).secret).toBe('x')
-    expect(sourceInput({ ...values, access: 'bouncer' }).settings.machineId).toBe('')
-  })
-
-  it('asks for the secret again when it would go elsewhere', () => {
-    const values = sourceToValues(source)
-    expect(keepsSecret(source, { ...values, name: 'Autre', intervalSeconds: '90' })).toBe(true)
-    expect(keepsSecret(source, { ...values, url: 'http://127.0.0.1:8080/' })).toBe(true)
-    expect(keepsSecret(source, { ...values, url: 'http://192.0.2.9:8080' })).toBe(false)
-    expect(keepsSecret(source, { ...values, machineId: 'other' })).toBe(false)
-    expect(keepsSecret(source, { ...values, access: 'bouncer' })).toBe(false)
-    expect(keepsSecret(source, { ...values, caCertificate: 'PEM' })).toBe(false)
-  })
-
-  it('names the step that failed and does not vouch for the next ones', () => {
-    const test: SourceTest = {
-      ok: false,
-      steps: [
-        { name: 'address', status: 'ok', error: null },
-        { name: 'certificate', status: 'skipped', error: null },
-        {
-          name: 'authentication',
-          status: 'failed',
-          error: { code: 'authentication', status: 401 },
-        },
-        { name: 'read', status: 'skipped', error: null },
-      ],
-      alerts: null,
-      decisions: null,
-    }
-    expect(testVerdict(test)).toBe('échec à l’étape 3 sur 4')
-    const steps = testSteps(test, 'machine')
-    expect(steps[1].detail).toBe('Sans objet : connexion HTTP.')
-    expect(steps[2].detail).toMatch(/^Identifiants refusés\./)
-    expect(steps[3].detail).toBe('Non vérifiée.')
-  })
-
-  it('says what a bouncer key cannot read', () => {
-    const steps: SourceTest['steps'] = [{ name: 'read', status: 'ok', error: null }]
-    expect(testSteps({ ok: true, steps, alerts: null, decisions: 1 }, 'bouncer')[0].detail).toBe(
-      '1 décision active. Alertes non accessibles avec une clé Bouncer.',
-    )
-    expect(testSteps({ ok: true, steps, alerts: 5, decisions: 2 }, 'machine')[0].detail).toBe(
-      '5 alertes lues et 2 décisions actives.',
-    )
-  })
-
-  it('never proposes a command that rewrites the files of CrowdSec', () => {
-    // Without "-f -", cscli overwrites the credentials of the local agent.
-    expect(preparation('machine').command).toMatch(/ -f -$/)
   })
 })

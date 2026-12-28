@@ -14,6 +14,7 @@ import {
   List,
   Network,
   Plug,
+  Radio,
   ScrollText,
   Server,
   Settings,
@@ -36,6 +37,7 @@ export type NavGroup = { title: string; items: NavItem[] }
 
 const usersItem: NavItem = { label: 'Utilisateurs et accès', to: '/users', icon: Users }
 const crowdSecItem: NavItem = { label: 'CrowdSec', to: '/security/crowdsec', icon: Ban }
+const suricataItem: NavItem = { label: 'Suricata', to: '/security/suricata', icon: Radio }
 
 const groups: NavGroup[] = [
   {
@@ -93,15 +95,19 @@ const groups: NavGroup[] = [
  */
 export function navigationGroups(options: {
   canManageUsers: boolean
-  hasCrowdSec: boolean
+  tools: { crowdsec: boolean; suricata: boolean }
 }): NavGroup[] {
+  const toolItems = [
+    ...(options.tools.crowdsec ? [crowdSecItem] : []),
+    ...(options.tools.suricata ? [suricataItem] : []),
+  ]
   return groups.map((group) => {
     if (group.title === 'Administration' && options.canManageUsers)
       return { ...group, items: [...group.items, usersItem] }
-    if (group.title === 'Sécurité' && options.hasCrowdSec)
+    if (group.title === 'Sécurité')
       return {
         ...group,
-        items: [...group.items.slice(0, 2), crowdSecItem, ...group.items.slice(2)],
+        items: [...group.items.slice(0, 2), ...toolItems, ...group.items.slice(2)],
       }
     return group
   })
@@ -109,7 +115,7 @@ export function navigationGroups(options: {
 
 /** Name of the section a path belongs to, for the page header. */
 export function sectionTitle(pathname: string): string {
-  const items = [...groups.flatMap((group) => group.items), usersItem, crowdSecItem]
+  const items = [...groups.flatMap((group) => group.items), usersItem, crowdSecItem, suricataItem]
   const match = items.find(
     (item) => item.to === pathname || (!item.exact && pathname.startsWith(`${item.to}/`)),
   )

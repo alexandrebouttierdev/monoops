@@ -109,6 +109,7 @@ Ce document est le contrat exact de l'API implémentée. Toute différence entre
 | `POST /api/v1/vulnerabilities/scans` | `operator` | Lance un scan (§ 4.9) |
 | `GET /api/v1/security/overview` | oui | Synthèse du module Sécurité (§ 4.15) |
 | `GET /api/v1/security/crowdsec` | oui | Détail des sources CrowdSec (§ 4.15) |
+| `GET /api/v1/security/suricata` | oui | Détail des sources Suricata (§ 4.15) |
 | `GET /api/v1/security/events` | oui | Événements de sécurité filtrés et paginés (§ 4.15) |
 | `GET /api/v1/security/events/{eventID}` | oui | Un événement, avec son JSON d'origine pour `operator` et `admin` (§ 4.15) |
 | `GET /api/v1/security/decisions` | oui | Décisions en vigueur ou terminées (§ 4.15) |
@@ -256,7 +257,7 @@ TOTP (RFC 6238 : HMAC-SHA-1, 6 chiffres, 30 s, ±1 période, un code n'est accep
 
 Jetons en lecture seule pour les scripts (SPEC_ADMINISTRATION.md § 3.5, phase 8A). Chaque compte gère ses jetons ; un administrateur liste et révoque ceux de tous.
 
-- **Usage** : en-tête `Authorization: Bearer mop_<43 caractères>` sur une route `GET` (ou `HEAD`) de ses portées ; aucun cookie, aucun contrôle d'origine. Portées : `metrics:read` (`/api/v1/dashboard`, `/api/v1/host…`), `containers:read` (`/api/v1/containers…` sauf le journal d'un conteneur, `/api/v1/docker…`), `events:read` (`/api/v1/events`), `services:read` (`/api/v1/system/units…`, en lecture), `backups:read` (`/api/v1/backups/summary`, `/runs…`, `/snapshots`), `security:read` (`/api/v1/security/overview`, `/crowdsec`, `/events…`, `/decisions`, `/sources`, avec ce que voit un `viewer` : ni réglages des sources ni JSON d'origine, quel que soit le rôle du compte). **Portées d'action** (décision D-4) : `services:operate` ouvre `POST /api/v1/system/units/{unitName}/actions` (§ 4.7) et `containers:operate` `POST /api/v1/containers/{containerID}/actions` (§ 6.4), chacune avec la route `GET …/actions/last` correspondante ; ce sont les seules requêtes `POST` permises à un jeton. Le rôle du compte doit permettre l'action à la création du jeton (`403 TOKEN_SCOPE_NOT_ALLOWED` sinon : `operator` ou `admin`) et à chaque usage (`403 FORBIDDEN`, audité, si le compte a perdu ce rôle) ; la route applique ses propres contrôles (liste blanche, réglages, limite de 30 actions par minute du compte). Avant l'action, une ligne d'audit nomme le jeton (`api_token` / UUID du jeton / `act` / `requested`, même `requestId` que l'audit de l'action) ; sans écriture possible, rien n'est fait (`503 TOKEN_ACTION_NOT_AUDITED`). Toute autre route ou méthode : `403 TOKEN_SCOPE_DENIED`. Jeton inconnu, révoqué, expiré, ou compte désactivé ou supprimé : `401 TOKEN_INVALID`. Les lectures ne sont pas auditées ; `lastUsedAt` est écrit au plus une fois par minute.
+- **Usage** : en-tête `Authorization: Bearer mop_<43 caractères>` sur une route `GET` (ou `HEAD`) de ses portées ; aucun cookie, aucun contrôle d'origine. Portées : `metrics:read` (`/api/v1/dashboard`, `/api/v1/host…`), `containers:read` (`/api/v1/containers…` sauf le journal d'un conteneur, `/api/v1/docker…`), `events:read` (`/api/v1/events`), `services:read` (`/api/v1/system/units…`, en lecture), `backups:read` (`/api/v1/backups/summary`, `/runs…`, `/snapshots`), `security:read` (`/api/v1/security/overview`, `/crowdsec`, `/suricata`, `/events…`, `/decisions`, `/sources`, avec ce que voit un `viewer` : ni réglages des sources ni JSON d'origine, quel que soit le rôle du compte). **Portées d'action** (décision D-4) : `services:operate` ouvre `POST /api/v1/system/units/{unitName}/actions` (§ 4.7) et `containers:operate` `POST /api/v1/containers/{containerID}/actions` (§ 6.4), chacune avec la route `GET …/actions/last` correspondante ; ce sont les seules requêtes `POST` permises à un jeton. Le rôle du compte doit permettre l'action à la création du jeton (`403 TOKEN_SCOPE_NOT_ALLOWED` sinon : `operator` ou `admin`) et à chaque usage (`403 FORBIDDEN`, audité, si le compte a perdu ce rôle) ; la route applique ses propres contrôles (liste blanche, réglages, limite de 30 actions par minute du compte). Avant l'action, une ligne d'audit nomme le jeton (`api_token` / UUID du jeton / `act` / `requested`, même `requestId` que l'audit de l'action) ; sans écriture possible, rien n'est fait (`503 TOKEN_ACTION_NOT_AUDITED`). Toute autre route ou méthode : `403 TOKEN_SCOPE_DENIED`. Jeton inconnu, révoqué, expiré, ou compte désactivé ou supprimé : `401 TOKEN_INVALID`. Les lectures ne sont pas auditées ; `lastUsedAt` est écrit au plus une fois par minute.
 - `POST /api/v1/auth/tokens` avec `{ "name": "Home Assistant", "scopes": ["metrics:read"], "expiresInDays": 90 }` → `201 { "token": "mop_…", "apiToken": Jeton }`, en-tête `Cache-Control: no-store` : le jeton n'est plus jamais renvoyé, seul son SHA-256 est stocké. `name` 1 à 100 caractères, au moins une portée, sans doublon, `expiresInDays` 1 à 365 (90 si absent ; sans expiration impossible). Plus de 20 jetons pour le compte : `409 TOO_MANY_TOKENS`. Portée d'action que le rôle ne permet pas : `403 TOKEN_SCOPE_NOT_ALLOWED`. Audité (`api_token` / UUID / `create`).
 - `GET /api/v1/auth/tokens` → `{ "tokens": [Jeton], "scopes": [...] }`, les plus récents d'abord ; `?scope=all` (admin) : ceux de tous les comptes, sinon `403 FORBIDDEN` (audité). Jeton : `{ "id", "name", "prefix" (12 premiers caractères), "scopes", "username", "createdAt", "expiresAt", "lastUsedAt" }`.
 - `DELETE /api/v1/auth/tokens/{tokenID}` → `204` ; jeton d'un autre compte pour un non-administrateur, ou inconnu : `404 NOT_FOUND`. Audité (`api_token` / UUID / `revoke`).
@@ -539,7 +540,7 @@ Moteur d'alertes intégré (SPEC_ADMINISTRATION.md § 6), évalué toutes les 15
 
 - `name` : 1 à 100 octets sans caractère de contrôle ; `severity` : `info`, `warning`, `critical` ; `operator` : `>`, `>=`, `<`, `<=` ; `threshold` : nombre fini ; `forSeconds` : 0 à 86 400 (durée pendant laquelle la condition doit rester vraie) ; `labels` : 5 au plus, clés parmi celles de la métrique, valeurs de 1 à 255 octets. Un paramètre qui n'appartient pas au type est refusé.
 - Métriques : celles du catalogue renvoyé par `GET /api/v1/alert-rules` (`catalog.hostMetrics` et `catalog.containerMetrics`, chacune avec ses labels), sous-ensemble des § 5.4 et § 5.5 sans compteurs cumulés ni totaux, plus `memory.available_percent` (hôte), dérivée par le moteur : `memory.available / memory.total × 100`. `catalog.containerStates`, `catalog.collectors` et `catalog.vulnerabilitySeverities` listent les autres valeurs acceptées.
-- Neuf règles par défaut (`default: true`) : disque `filesystem.percent > 85` 5 min, mémoire `memory.available_percent < 10` 5 min (`warning`) ; température `temperature.celsius > 85` 2 min (`critical`, seuil fixe : les seuils des capteurs ne sont pas collectés) ; collecte système et collecte Docker indisponibles 2 min (`warning`) ; unité en échec, motif `*` (`critical`) ; sauvegarde en retard ou en échec, `maxAgeHours` 26 (`warning`, migration `011`) ; source de sécurité en erreur depuis 10 min (`warning`) et 20 événements de sécurité en 15 min (`warning`, **désactivée** à la livraison), migration `022`. Modifiables et désactivables, non supprimables.
+- Dix règles par défaut (`default: true`) : disque `filesystem.percent > 85` 5 min, mémoire `memory.available_percent < 10` 5 min (`warning`) ; température `temperature.celsius > 85` 2 min (`critical`, seuil fixe : les seuils des capteurs ne sont pas collectés) ; collecte système et collecte Docker indisponibles 2 min (`warning`) ; unité en échec, motif `*` (`critical`) ; sauvegarde en retard ou en échec, `maxAgeHours` 26 (`warning`, migration `011`) ; source de sécurité en erreur depuis 10 min (`warning`) et 20 événements de sécurité en 15 min (`warning`, **désactivée** à la livraison), migration `022` ; une alerte de sécurité critique en 5 min (`critical`, **désactivée** à la livraison), migration `023`. Modifiables et désactivables, non supprimables.
 
 **Alerte** :
 
@@ -944,7 +945,7 @@ La demande est auditée avant le démarrage de l'unité (`manager` / version / `
 
 ### 4.15 Module Sécurité
 
-Ce que des outils de sécurité ont détecté, lu en arrière-plan par le Manager (guide : [SECURITY_MODULE.md](./SECURITY_MODULE.md)). Aujourd'hui CrowdSec, par sa LAPI, en lecture seule : aucune route ne pose ni ne lève une décision. Sans lien avec la politique de connexion (`/api/v1/security/policy`, § 3.3).
+Ce que des outils de sécurité ont détecté, lu ou reçu en arrière-plan par le Manager (guide : [SECURITY_MODULE.md](./SECURITY_MODULE.md)). Aujourd'hui CrowdSec, par sa LAPI, et Suricata, par son fichier EVE JSON ou par syslog. Lecture seule : aucune route ne pose ni ne lève une décision. Aucune route ne reçoit d'événement : syslog a son propre port, hors de l'API. Sans lien avec la politique de connexion (`/api/v1/security/policy`, § 3.3).
 
 Lectures : tous les rôles et la portée de jeton `security:read`. Écritures et tests : `admin` par session, audités. Tout paramètre inconnu ou répété → `400 VALIDATION_ERROR`. Sans base de données, toutes ces routes répondent `503 SECURITY_UNAVAILABLE`.
 
@@ -952,27 +953,38 @@ Lectures : tous les rôles et la portée de jeton `security:read`. Écritures et
 
 ```json
 {
-  "id": "uuid", "name": "CrowdSec", "type": "crowdsec", "enabled": true, "status": "ok", "access": "machine",
-  "settings": { "url": "https://crowdsec.example:8080", "machineId": "monoops", "caCertificate": "",
-                "allowPlainHttp": false, "intervalSeconds": 60 },
-  "lastSuccessAt": "2026-12-27T10:00:00Z", "failingSince": null, "lastError": null, "lastErrorStatus": null,
-  "decisionsTruncated": false
+  "id": "uuid", "name": "Pare-feu", "type": "suricata", "enabled": true, "status": "ok", "access": "syslog",
+  "protocol": "tls", "eventTypes": ["stats"],
+  "settings": { "url": "", "machineId": "", "caCertificate": "", "allowPlainHttp": false, "intervalSeconds": 0,
+                "path": "", "protocol": "tls", "port": 6514, "senders": ["192.0.2.1"],
+                "certificate": "-----BEGIN CERTIFICATE-----…", "eventTypes": ["stats"] },
+  "lastSuccessAt": "2026-12-28T10:00:00Z", "lastReceivedAt": "2026-12-28T09:59:40Z",
+  "failingSince": null, "lastError": null, "lastErrorStatus": null, "decisionsTruncated": false,
+  "sensor": { "reportedAt": "2026-12-28T09:59:30Z", "uptimeSeconds": 86400, "packets": 1200000, "dropped": 0 },
+  "certificateExpiresAt": "2036-12-28T09:00:00Z"
 }
 ```
 
-- `status` : `disabled` (désactivée), `pending` (jamais lue), `ok`, `error` (dernière lecture en échec). `access` : `machine` (alertes et décisions) ou `bouncer` (décisions seulement).
+- `type` : `crowdsec` ou `suricata`. Les réglages sans objet pour un type ou un accès sont vides (`""`, `0`, `false`, `[]`).
+
+- `status` : `disabled` (désactivée), `pending` (jamais lue), `ok`, `error` (dernière lecture en échec). `access` : `machine` (alertes et décisions) ou `bouncer` (décisions seulement) pour CrowdSec, `file` ou `syslog` pour Suricata. Une source `syslog` est `ok` dès que son port est ouvert ; `lastReceivedAt` dit si elle a déjà reçu quelque chose.
 - `settings` : `null` pour un compte qui n'est pas `admin`, pour un jeton, et toujours dans `/overview` et `/crowdsec`. Le secret n'est jamais renvoyé, ni son empreinte.
-- `lastError` : `unknown_host`, `address_refused`, `connection`, `timeout`, `tls`, `redirect`, `authentication`, `forbidden`, `http_status`, `invalid_response` ou `secrets` (SECURITY_MODULE.md § 6) ; `lastErrorStatus` : statut HTTP quand la source en a rendu un. `failingSince` : premier échec depuis le dernier succès.
+- `lastError` : `unknown_host`, `address_refused`, `connection`, `timeout`, `tls`, `redirect`, `authentication`, `forbidden`, `http_status`, `invalid_response`, `secrets`, `file_missing`, `file_denied`, `file_refused`, `file_read`, `not_eve`, `port_in_use`, `port_refused`, `certificate_expired` ou `syslog_disabled` (SECURITY_MODULE.md § 7) ; `lastErrorStatus` : statut HTTP quand la source en a rendu un. `failingSince` : premier échec depuis le dernier succès.
 - `decisionsTruncated` : la source tient plus de décisions que MonoOps n'en lit ; leur nombre est un minimum.
+- Suricata seulement : `protocol` (`tls`, `tcp`, `udp`, `null` sans port), `eventTypes` (relevés gardés en plus des alertes), `lastReceivedAt` (dernier événement lisible, tous types confondus, à 30 s près), `sensor` (dernier événement `stats`, `null` si ce type n'est pas gardé ou si la capture ne compte pas ses paquets ; nombres depuis le démarrage de Suricata), `certificateExpiresAt` (`null` sans TLS). `certificate` est public et rendu dans `settings` ; sa clé privée ne l'est jamais.
 
-`GET /api/v1/security/sources` → `{ "sources": [Source], "secretsAvailable": true, "retentionDays": 30, "maxEvents": 100000 }`, par nom. `secretsAvailable` : la clé du coffre est présente ; sans elle, aucune source ne peut être ajoutée.
+`GET /api/v1/security/sources` → `{ "sources": [Source], "secretsAvailable": true, "retentionDays": 30, "maxEvents": 100000, "maxRecords": 50000, "eveDirectories": ["/var/log/suricata"], "syslogEnabled": false }`, par nom. `secretsAvailable` : la clé du coffre est présente ; sans elle, aucune source munie d'un secret (CrowdSec, syslog en TLS) ne peut être ajoutée. `maxRecords` : limite propre aux relevés du trafic. `eveDirectories` : dossiers autorisés par la configuration de la machine, `[]` pour qui n'est pas `admin`. `syslogEnabled` : cette configuration permet d'ouvrir un port.
 
-`POST /api/v1/security/sources` avec `{ "name", "type", "enabled", "access", "settings", "secret" }` → `201 { "source": Source }`. `PUT /api/v1/security/sources/{sourceID}` avec le même corps → `200 { "source": Source }`. Champs inconnus refusés, `enabled` obligatoire.
+`POST /api/v1/security/sources` avec `{ "name", "type", "enabled", "access", "settings", "secret", "certificateName" }` → `201 { "source": Source }`. `PUT /api/v1/security/sources/{sourceID}` avec le même corps → `200 { "source": Source }`. Champs inconnus refusés, `enabled` obligatoire.
 
-- `name` : 1 à 100 octets ; `type` : `crowdsec`, non modifiable ; `url` : `http` ou `https`, sans identifiant, paramètre ni fragment ; `machineId` : obligatoire avec `machine`, refusé avec `bouncer` ; `caCertificate` : certificats PEM, avec une adresse `https` ; `intervalSeconds` : 30 à 3 600, 60 si absent.
+- `name` : 1 à 100 octets ; `type` : `crowdsec` ou `suricata`, non modifiable.
+- CrowdSec : `url` : `http` ou `https`, sans identifiant, paramètre ni fragment ; `machineId` : obligatoire avec `machine`, refusé avec `bouncer` ; `caCertificate` : certificats PEM, avec une adresse `https` ; `intervalSeconds` : 30 à 3 600, 60 si absent.
 - `allowPlainHttp` : confirme une adresse `http` hors de la machine, sinon `400 PLAIN_HTTP_NOT_CONFIRMED`. Remis à `false` quand il est inutile.
-- `secret` : mot de passe du compte Machine ou clé Bouncer. Absent ou `null` dans un `PUT` : le secret enregistré est gardé, sauf si l'adresse, l'accès, l'identifiant ou l'autorité change (`400 SOURCE_SECRET_REQUIRED`).
-- Une autre source lit déjà cette adresse : `409 SOURCE_EXISTS` (`localhost`, `127.0.0.0/8` et `::1` sont la même machine). Plus de 20 sources : `409 TOO_MANY_SOURCES`. Sans clé du coffre : `503 SECRETS_UNAVAILABLE`. Audité (`security_source` / UUID / `create`, `update`).
+- Suricata, `file` : `path`, chemin absolu sans `.` ni `..` (512 octets), dans un dossier de `eveDirectories` ; en Docker, celui de la machine. Une nouvelle source, ou un nouveau chemin, commence à la fin du fichier.
+- Suricata, `syslog` : `protocol` ; `port` 1024 à 65535 ; `senders` : 1 à 16 adresses IP ou plages, jamais toutes les adresses. En TLS : soit `certificateName` (nom ou adresse IP), qui fait créer un certificat et sa clé, soit `certificate` (PEM) avec sa clé privée PEM dans `secret` ; `caCertificate` : autorité exigée des expéditeurs, facultative. Fermé par la configuration : `409 SYSLOG_DISABLED`.
+- Suricata, `eventTypes` : valeurs distinctes parmi `anomaly`, `dns`, `http`, `tls`, `flow`, `stats`. Les alertes sont toujours gardées.
+- `secret` : mot de passe du compte Machine, clé Bouncer ou clé privée. Absent ou `null` dans un `PUT` : le secret enregistré est gardé, sauf si l'adresse, l'accès, l'identifiant, l'autorité (CrowdSec) ou le certificat (Suricata) change (`400 SOURCE_SECRET_REQUIRED`).
+- Une autre source lit déjà cette adresse : `409 SOURCE_EXISTS` (`localhost`, `127.0.0.0/8` et `::1` sont la même machine), ce fichier ou ce port. Plus de 20 sources : `409 TOO_MANY_SOURCES`. Sans clé du coffre : `503 SECRETS_UNAVAILABLE`. Audité (`security_source` / UUID / `create`, `update`).
 
 `DELETE /api/v1/security/sources/{sourceID}` → `200 { "deleted": true }`, avec ses événements et ses décisions. Rien n'est supprimé dans l'outil. Audité (`delete`).
 
@@ -988,10 +1000,13 @@ Lectures : tous les rôles et la portée de jeton `security:read`. Écritures et
       { "name": "authentication", "status": "failed", "error": { "code": "authentication", "status": 401 } },
       { "name": "read", "status": "skipped", "error": null }
     ],
-    "alerts": null, "decisions": null
+    "alerts": null, "decisions": null, "lines": null, "certificateExpiresAt": null, "lastReceivedAt": null
   }
 }
 ```
+
+- Étapes : `address`, `certificate`, `authentication`, `read` (CrowdSec) ; `file`, `permission`, `format` (fichier) ; `port`, `certificate` en TLS, `message` (syslog). `status` : `ok`, `failed`, `skipped` (non atteinte ou sans objet) ou `waiting` (`message` seulement : rien reçu pour l'instant, ce qui n'est pas un échec).
+- `lines` : événements EVE lus à la fin du fichier, 0 pour un fichier vide. Le test d'un port l'ouvre un instant puis le referme ; pour une source déjà à l'écoute, il ne la dérange pas.
 
 - `alerts` et `decisions` : nombres lus par le test, `null` s'ils ne l'ont pas été ; au plus 100 alertes sont lues. 12 s au plus, un seul test à la fois : `409 SOURCE_TEST_RUNNING`. Rien n'est enregistré, hormis l'audit (`test`, cible `new` avant la création).
 
@@ -1010,31 +1025,54 @@ Lectures : tous les rôles et la portée de jeton `security:read`. Écritures et
     "decisions": { "active": 5, "addresses": 4, "otherTargets": 1, "expired": 2, "lifted": 0, "truncated": false },
     "scenarios": [{ "name": "crowdsecurity/ssh-bf", "count": 7 }]
   },
-  "latestEvents": [Événement]
+  "suricata": {
+    "alerts": { "total": 12, "recent": 3, "severities": { "critical": 2, "high": 3, "medium": 4, "low": 1, "info": 2, "none": 0 },
+                "signatures": 5, "categories": 3, "addresses": 4, "protocols": 1 },
+    "signatures": [{ "name": "Example rule", "category": "Web Application Attack", "severity": "high",
+                     "lastAt": "2026-12-27T10:12:00Z", "count": 3 }],
+    "categories": [{ "name": "Web Application Attack", "count": 5 }], "addresses": [{ "name": "192.0.2.7", "count": 6 }],
+    "protocols": [{ "name": "TCP", "count": 12 }], "lastAlertAt": "2026-12-27T10:12:00Z"
+  },
+  "latestEvents": [Événement],
+  "seriousEvents": { "count": 5, "events": [Événement] }
 }
 ```
 
 - `window` : `24h` par défaut. Barres d'une heure (`24h`), de six heures (`7d`) ou d'un jour (`30d`), aux bornes UTC ; la dernière est celle en cours.
 - `timelines` : une par source activée dont les événements ont déjà été lus. Une source sans événements connus (clé Bouncer, jamais lue) n'y figure pas : ce n'est pas zéro.
 - `crowdsec` : `null` sans source CrowdSec activée. `alerts` et `decisions` valent `null` tant qu'elles ne sont pas connues. `recent` : alertes de la dernière heure ; `addresses` d'une alerte : adresses distinctes signalées ; `addresses` et `otherTargets` d'une décision : adresses distinctes, et plages, pays ou réseaux distincts, visés par une décision en vigueur ; `expired` et `lifted` : décisions terminées sur la période. Ces nombres ne s'additionnent pas.
-- `latestEvents` : les six derniers événements, toutes périodes confondues. Les listes communautaires (origines `CAPI` et `lists`) ne sont jamais comptées.
+- `suricata` : `null` sans source Suricata activée ; `alerts` vaut `null` tant qu'aucune n'a été lue. `signatures`, `categories`, `addresses` et `protocols` de `alerts` : nombres de valeurs distinctes ; les listes du même nom : les dix plus fréquentes, `name` vide si Suricata ne l'a pas donné. `addresses` : origine du trafic. `lastAlertAt` : toutes périodes confondues.
+- `seriousEvents` : nombre d'alertes `critical` et `high` de la période, et les trois dernières.
+- Les relevés du trafic ne sont comptés dans aucun de ces nombres.
+- `latestEvents` : les six dernières alertes, toutes périodes confondues. Les listes communautaires (origines `CAPI` et `lists`) ne sont jamais comptées.
 
 `GET /api/v1/security/crowdsec[?window=…]` → `{ "window", "sources", "timelines", "summary" }` pour les seules sources CrowdSec, `summary` ayant la forme de `crowdsec` ci-dessus.
+
+`GET /api/v1/security/suricata[?window=…]` → `{ "window", "sources", "timelines", "summary", "latestEvents", "intake", "records" }` pour les seules sources Suricata, `summary` ayant la forme de `suricata` ci-dessus.
+
+- `intake` : `[{ "sourceId", "received", "unreadable", "dropped", "refused" }]`, une entrée par source. Événements lisibles de tous types ; illisibles ou trop longs ; arrivés plus vite qu'ils ne s'écrivent et abandonnés (syslog) ; envois et connexions refusés.
+- `records` : relevés du trafic gardés sur la période, par type : `{ "flow": 120, "dns": 40 }`. Un type absent n'a aucun relevé.
 
 **Événement** :
 
 ```json
 {
-  "id": "uuid", "sourceId": "uuid", "sourceName": "CrowdSec", "sourceType": "crowdsec",
+  "id": "uuid", "sourceId": "uuid", "sourceName": "CrowdSec", "sourceType": "crowdsec", "kind": "alert",
   "severity": "none", "title": "crowdsecurity/ssh-bf", "message": "Ip 192.0.2.7 performed 'crowdsecurity/ssh-bf'…",
-  "scope": "Ip", "address": "192.0.2.7", "country": "FR", "asName": "Example Net", "action": "ban", "eventCount": 6,
+  "category": null, "signatureId": null, "toolSeverity": null,
+  "scope": "Ip", "address": "192.0.2.7", "port": null, "targetAddress": null, "targetPort": null,
+  "protocol": null, "appProtocol": null,
+  "country": "FR", "asName": "Example Net", "action": "ban", "eventCount": 6,
   "occurredAt": "2026-12-27T10:12:00Z", "startedAt": "2026-12-27T10:11:40Z", "receivedAt": "2026-12-27T10:12:30Z"
 }
 ```
 
-- `severity` : `critical`, `high`, `medium`, `low`, `info` ou `none`. CrowdSec ne donne pas de sévérité : ses alertes valent toujours `none`, qui ne veut pas dire « faible ». Un champ que l'outil n'a pas donné vaut `null`. `action` : type des décisions prises (`ban`…) ou `simulation`. Les textes viennent d'attaquants : à afficher comme du texte.
+- `severity` : `critical`, `high`, `medium`, `low`, `info` ou `none`. CrowdSec ne donne pas de sévérité : ses alertes valent toujours `none`, qui ne veut pas dire « faible ». Un champ que l'outil n'a pas donné vaut `null`.
+- `kind` : `alert` pour une détection ; `anomaly`, `dns`, `http`, `tls` ou `flow` pour un relevé du trafic, toujours `none` en sévérité.
+- Suricata : `title` est la signature, `message` la requête ou le nom concerné, sans paramètres ; `signatureId` et `toolSeverity` : identifiant et sévérité donnés par la règle ; `address` et `port` : origine du trafic, `targetAddress` et `targetPort` : destination ; `action` : `allowed` ou `blocked`.
+- `action` : type des décisions prises (`ban`…) ou `simulation`. Les textes viennent d'attaquants : à afficher comme du texte.
 
-`GET /api/v1/security/events[?sourceId=…&sourceType=crowdsec&severity=high,none&search=…&address=…&from=…&to=…&cursor=…&limit=…]` → `{ "events": [Événement], "nextCursor": "…" }`, du plus récent au plus ancien. `severity` : valeurs séparées par des virgules ; `search` : texte (100 octets au plus) cherché dans le titre, le message, l'adresse, le pays et l'opérateur ; `address` : adresse exacte ; `[from, to)` en RFC 3339 ; `limit` 1 à 200, défaut 50 ; pagination du § 9.
+`GET /api/v1/security/events[?sourceId=…&sourceType=suricata&kind=alert&severity=high,none&search=…&address=…&from=…&to=…&cursor=…&limit=…]` → `{ "events": [Événement], "nextCursor": "…" }`, du plus récent au plus ancien. `severity` et `kind` : valeurs distinctes séparées par des virgules, toutes si absent ; `search` : texte (100 octets au plus) cherché dans le titre, le message, la catégorie, les deux adresses, le pays et l'opérateur ; `address` : adresse exacte, d'origine ou de destination ; `[from, to)` en RFC 3339 ; `limit` 1 à 200, défaut 50 ; pagination du § 9.
 
 `GET /api/v1/security/events/{eventID}` → `{ "event": { …Événement, "raw": { … } } }`. `raw` : JSON d'origine nettoyé (16 Kio au plus), `null` pour un `viewer` et pour un jeton.
 
@@ -1386,8 +1424,9 @@ Les routes sont versionnées sous `/api/v1`. Un changement incompatible (champ s
 | `UPDATE_REFUSED` | 503 | polkit refuse de démarrer la mise à jour |
 | `UPDATE_FAILED` | 500 | Demande de mise à jour impossible à enregistrer |
 | `PLAIN_HTTP_NOT_CONFIRMED` | 400 | Source de sécurité en HTTP hors de la machine, sans confirmation |
-| `SOURCE_SECRET_REQUIRED` | 400 | Secret à saisir : source nouvelle, ou adresse, accès, identifiant ou autorité modifiés |
-| `SOURCE_EXISTS` | 409 | Une autre source de sécurité lit déjà cette adresse |
+| `SOURCE_SECRET_REQUIRED` | 400 | Secret à saisir : source nouvelle, ou adresse, accès, identifiant, autorité ou certificat modifiés |
+| `SOURCE_EXISTS` | 409 | Une autre source de sécurité lit déjà cette adresse, ce fichier ou ce port |
+| `SYSLOG_DISABLED` | 409 | La configuration de la machine interdit d'ouvrir un port syslog |
 | `TOO_MANY_SOURCES` | 409 | Plus de 20 sources de sécurité |
 | `SOURCE_TEST_RUNNING` | 409 | Un test de source est déjà en cours |
 | `SECURITY_UNAVAILABLE` | 503 | Module Sécurité indisponible (base de données absente) |

@@ -742,6 +742,14 @@ var sourceErrorTexts = map[SourceErrorCode]string{
 	SourceErrHTTPStatus:     "réponse en erreur",
 	SourceErrInvalidAnswer:  "réponse inattendue",
 	SourceErrSecrets:        "secret illisible",
+	SourceErrFileMissing:    "fichier introuvable",
+	SourceErrFileDenied:     "lecture du fichier refusée",
+	SourceErrFileRefused:    "fichier non autorisé",
+	SourceErrFileRead:       "fichier illisible",
+	SourceErrPortInUse:      "port déjà utilisé",
+	SourceErrPortRefused:    "port refusé",
+	SourceErrCertificate:    "certificat expiré",
+	SourceErrSyslogDisabled: "récepteur syslog désactivé",
 }
 
 func sourceErrorText(code SourceErrorCode) string {

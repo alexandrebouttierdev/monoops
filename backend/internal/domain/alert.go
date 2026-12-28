@@ -206,7 +206,7 @@ type AlertRuleParams struct {
 // SecurityEventFilter returns the events a security events rule counts.
 func (p AlertRuleParams) SecurityEventFilter(now time.Time) SecurityEventFilter {
 	from := now.Add(-time.Duration(p.WindowMinutes) * time.Minute)
-	filter := SecurityEventFilter{SourceID: p.SourceID, Search: p.Match, From: &from}
+	filter := SecurityEventFilter{SourceID: p.SourceID, Kinds: []SecurityEventKind{EventAlert}, Search: p.Match, From: &from}
 	if p.SecuritySeverity != "" {
 		filter.Severities = p.SecuritySeverity.AtLeast()
 	}

@@ -24,8 +24,12 @@ const (
 	FieldSettings = "settings"
 	// FieldSecret holds the string denoting the secret field in the database.
 	FieldSecret = "secret"
+	// FieldPosition holds the string denoting the position field in the database.
+	FieldPosition = "position"
 	// FieldLastSuccessAt holds the string denoting the last_success_at field in the database.
 	FieldLastSuccessAt = "last_success_at"
+	// FieldLastReceivedAt holds the string denoting the last_received_at field in the database.
+	FieldLastReceivedAt = "last_received_at"
 	// FieldFailingSince holds the string denoting the failing_since field in the database.
 	FieldFailingSince = "failing_since"
 	// FieldLastError holds the string denoting the last_error field in the database.
@@ -34,6 +38,8 @@ const (
 	FieldLastErrorStatus = "last_error_status"
 	// FieldDecisionsTruncated holds the string denoting the decisions_truncated field in the database.
 	FieldDecisionsTruncated = "decisions_truncated"
+	// FieldSensor holds the string denoting the sensor field in the database.
+	FieldSensor = "sensor"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "created_at"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
@@ -50,11 +56,14 @@ var Columns = []string{
 	FieldEnabled,
 	FieldSettings,
 	FieldSecret,
+	FieldPosition,
 	FieldLastSuccessAt,
+	FieldLastReceivedAt,
 	FieldFailingSince,
 	FieldLastError,
 	FieldLastErrorStatus,
 	FieldDecisionsTruncated,
+	FieldSensor,
 	FieldCreatedAt,
 	FieldUpdatedAt,
 }
@@ -78,10 +87,14 @@ var (
 	DefaultEnabled bool
 	// DefaultSettings holds the default value on creation for the "settings" field.
 	DefaultSettings string
-	// SecretValidator is a validator for the "secret" field. It is called by the builders before save.
-	SecretValidator func(string) error
+	// DefaultSecret holds the default value on creation for the "secret" field.
+	DefaultSecret string
+	// DefaultPosition holds the default value on creation for the "position" field.
+	DefaultPosition string
 	// DefaultDecisionsTruncated holds the default value on creation for the "decisions_truncated" field.
 	DefaultDecisionsTruncated bool
+	// DefaultSensor holds the default value on creation for the "sensor" field.
+	DefaultSensor string
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
@@ -123,9 +136,19 @@ func BySecret(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSecret, opts...).ToFunc()
 }
 
+// ByPosition orders the results by the position field.
+func ByPosition(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPosition, opts...).ToFunc()
+}
+
 // ByLastSuccessAt orders the results by the last_success_at field.
 func ByLastSuccessAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldLastSuccessAt, opts...).ToFunc()
+}
+
+// ByLastReceivedAt orders the results by the last_received_at field.
+func ByLastReceivedAt(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldLastReceivedAt, opts...).ToFunc()
 }
 
 // ByFailingSince orders the results by the failing_since field.
@@ -146,6 +169,11 @@ func ByLastErrorStatus(opts ...sql.OrderTermOption) OrderOption {
 // ByDecisionsTruncated orders the results by the decisions_truncated field.
 func ByDecisionsTruncated(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDecisionsTruncated, opts...).ToFunc()
+}
+
+// BySensor orders the results by the sensor field.
+func BySensor(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSensor, opts...).ToFunc()
 }
 
 // ByCreatedAt orders the results by the created_at field.

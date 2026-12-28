@@ -34,7 +34,7 @@ func TestInvalidSourcesAreRefused(t *testing.T) {
 	for name, change := range map[string]func(*SecuritySource){
 		"no name":             func(s *SecuritySource) { s.Name = " " },
 		"control character":   func(s *SecuritySource) { s.Name = "a\nb" },
-		"unknown type":        func(s *SecuritySource) { s.Type = "suricata" },
+		"unknown type":        func(s *SecuritySource) { s.Type = "wazuh" },
 		"no scheme":           func(s *SecuritySource) { s.Settings.URL = "127.0.0.1:8080" },
 		"other scheme":        func(s *SecuritySource) { s.Settings.URL = "file:///etc/passwd" },
 		"credentials":         func(s *SecuritySource) { s.Settings.URL = "http://user:pass@127.0.0.1" },
@@ -156,11 +156,11 @@ func TestSourceStatus(t *testing.T) {
 
 func TestSourceSecrets(t *testing.T) {
 	for _, secret := range []string{"", "a\nb", strings.Repeat("a", 513)} {
-		if err := ValidateSourceSecret(secret); !errors.Is(err, ErrInvalidSecuritySource) {
+		if err := machineSource("http://127.0.0.1:8080").ValidateSecret(secret); !errors.Is(err, ErrInvalidSecuritySource) {
 			t.Errorf("a secret of %d bytes = %v", len(secret), err)
 		}
 	}
-	if err := ValidateSourceSecret("s p a c e é"); err != nil {
+	if err := machineSource("http://127.0.0.1:8080").ValidateSecret("s p a c e é"); err != nil {
 		t.Errorf("valid secret = %v", err)
 	}
 }

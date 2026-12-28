@@ -6,10 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"reflect"
 	"testing"
 	"time"
 
 	"monoops/backend/internal/domain"
+	"monoops/backend/internal/ports"
 	"monoops/backend/migrations"
 
 	"github.com/google/uuid"
@@ -57,7 +59,7 @@ func TestSecuritySourcesAreStoredChangedAndDeleted(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, err := repository.SecuritySource(ctx, source.ID)
-	if err != nil || got.Settings != source.Settings || got.SealedSecret != "v1.sealed" || got.Status() != domain.SourceFailing ||
+	if err != nil || !reflect.DeepEqual(got.Settings, source.Settings) || got.SealedSecret != "v1.sealed" || got.Status() != domain.SourceFailing ||
 		got.LastErrorStatus != 500 || !got.FailingSince.Equal(since) || !got.DecisionsTruncated {
 		t.Fatalf("SecuritySource = (%+v, %v)", got, err)
 	}
@@ -197,8 +199,8 @@ func TestAnEventIsStoredAndCountedOnce(t *testing.T) {
 	if got, err := store.CountEventAddresses(ctx, nil, window.Start, window.End); err != nil || got != 0 {
 		t.Errorf("addresses of no source = (%d, %v)", got, err)
 	}
-	top, err := store.TopEventTitles(ctx, both, window.Start, window.End, 1)
-	if err != nil || len(top) != 1 || top[0] != (domain.RankedItem{Name: "ssh-bf", Count: 4}) {
+	top, distinct, err := store.TopEventValues(ctx, ports.RankedTitle, both, window.Start, window.End, 1)
+	if err != nil || distinct != 2 || len(top) != 1 || top[0] != (domain.RankedItem{Name: "ssh-bf", Count: 4}) {
 		t.Errorf("top = (%+v, %v)", top, err)
 	}
 }
@@ -390,7 +392,7 @@ func TestSecurityEventsArePurgedByAgeAndNumber(t *testing.T) {
 	}
 	before := securityAt.Add(-7*24*time.Hour - time.Hour)
 	for {
-		deleted, err := store.PurgeSecurityEvents(ctx, before, 5, 1)
+		deleted, err := store.PurgeSecurityEvents(ctx, before, 5, 5, 1)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -411,9 +413,10 @@ func TestSecurityEventsArePurgedByAgeAndNumber(t *testing.T) {
 	}
 }
 
-func TestMigration022KeepsTheChangedRulesAndTheSettings(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-	defer cancel()
+// databaseBefore creates a database with the migrations before version, and
+// returns its path and an open connection.
+func databaseBefore(t *testing.T, ctx context.Context, version string) (string, *sql.DB) {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "upgrade.db")
 	if err := prepareFile(path); err != nil {
 		t.Fatal(err)
@@ -434,13 +437,20 @@ func TestMigration022KeepsTheChangedRulesAndTheSettings(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, file := range files {
-		if file.Name() >= "022" {
+		if file.Name() >= version {
 			break
 		}
 		if err := applyMigration(ctx, db, file.Name()); err != nil {
 			t.Fatal(err)
 		}
 	}
+	return path, db
+}
+
+func TestMigration022KeepsTheChangedRulesAndTheSettings(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	path, db := databaseBefore(t, ctx, "022")
 	now := time.Now().UTC()
 	for _, statement := range []string{
 		`UPDATE alert_rules SET enabled = 0, name = 'Disque des photos' WHERE id = '6f1c2a10-7a4e-4c4b-9a51-000000000001'`,
@@ -463,8 +473,8 @@ func TestMigration022KeepsTheChangedRulesAndTheSettings(t *testing.T) {
 	}
 	defer database.Close()
 	rules, err := NewAlertRepository(database.Client()).AlertRules(ctx)
-	if err != nil || len(rules) != 10 {
-		t.Fatalf("rules after the upgrade = (%d, %v), want 7 kept, 2 new and mine", len(rules), err)
+	if err != nil || len(rules) != 11 {
+		t.Fatalf("rules after the upgrade = (%d, %v), want 7 kept, 3 new and mine", len(rules), err)
 	}
 	found := map[string]domain.AlertRule{}
 	for _, rule := range rules {
@@ -481,5 +491,257 @@ func TestMigration022KeepsTheChangedRulesAndTheSettings(t *testing.T) {
 	}
 	if days, err := NewSecuritySourceRepository(database.Client()).SecurityRetentionDays(ctx); err != nil || days != nil {
 		t.Errorf("security retention = (%v, %v), want none chosen", days, err)
+	}
+}
+
+func TestMigration023KeepsWhatCrowdSecReported(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	path, db := databaseBefore(t, ctx, "023")
+	source := domain.SecuritySource{ID: uuid.New(), UpdatedAt: securityAt}
+	for _, statement := range []string{
+		`INSERT INTO security_sources (id, name, type, enabled, settings, secret, last_success_at, created_at, updated_at)
+			VALUES (?1, 'Passerelle', 'crowdsec', 1, '{"url":"http://127.0.0.1:8080","access":"machine","machineId":"monoops","intervalSeconds":60}', 'v1.sealed', ?2, ?2, ?2)`,
+		`INSERT INTO security_events (id, source_id, event_key, severity, title, address, event_count, occurred_at, received_at, raw)
+			VALUES ('0b9f7c52-4a0e-4d0c-8f0e-6a1f5f0f7d11', ?1, '7', 'none', 'ssh-bf', '203.0.113.1', 6, ?3, ?3, '{"id":7}')`,
+		`INSERT INTO security_event_counts (source_id, bucket_start, severity, event_count) VALUES (?1, ?3 / 1000 / 300 * 300, 'none', 1)`,
+		`INSERT INTO security_decisions (id, source_id, decision_key, type, value, expires_at)
+			VALUES ('0b9f7c52-4a0e-4d0c-8f0e-6a1f5f0f7d12', ?1, '9', 'ban', '203.0.113.1', ?3 + 3600000)`,
+	} {
+		if _, err := db.ExecContext(ctx, statement, source.ID.String(), securityAt, securityAt.UnixMilli()); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	database, err := Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	repository, store := NewSecuritySourceRepository(database.Client()), NewSecurityEventStore(database)
+	got, err := repository.SecuritySource(ctx, source.ID)
+	if err != nil || got.Name != "Passerelle" || got.SealedSecret != "v1.sealed" || got.Settings.MachineID != "monoops" || got.Status() != domain.SourceOK || got.Position != "" {
+		t.Fatalf("source after the upgrade = (%+v, %v)", got, err)
+	}
+	event, err := store.SecurityEvent(ctx, uuid.MustParse("0b9f7c52-4a0e-4d0c-8f0e-6a1f5f0f7d11"))
+	if err != nil || event.Kind != domain.EventAlert || event.Title != "ssh-bf" || *event.EventCount != 6 || event.Raw != `{"id":7}` ||
+		event.SignatureID != nil || event.Port != nil || event.ToolSeverity != nil {
+		t.Fatalf("event after the upgrade = (%+v, %v)", event, err)
+	}
+	if decisions, err := store.SecurityDecisions(ctx, domain.SecurityDecisionFilter{Limit: 5}); err != nil || len(decisions) != 1 {
+		t.Fatalf("decisions after the upgrade = (%+v, %v)", decisions, err)
+	}
+	// An event already read is not read twice, and the tables still belong
+	// to their source.
+	known := detection("7", "ssh-bf", "203.0.113.1", securityAt)
+	if added, err := store.AddSecurityEvents(ctx, got.Revision(), []domain.SecurityEvent{known}); err != nil || added != 0 {
+		t.Fatalf("known event = (%d, %v)", added, err)
+	}
+	if err := repository.DeleteSecuritySource(ctx, source.ID, sourceAudit("delete")); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"security_events", "security_event_counts", "security_decisions"} {
+		var rows int
+		if err := database.db.QueryRowContext(ctx, "SELECT COUNT(*) FROM "+table).Scan(&rows); err != nil || rows != 0 {
+			t.Errorf("%s keeps %d rows of a deleted source (%v)", table, rows, err)
+		}
+	}
+}
+
+func suricataSource(t *testing.T, ctx context.Context, repository *SecuritySourceRepository) domain.SecuritySource {
+	t.Helper()
+	source := domain.SecuritySource{
+		ID: uuid.New(), Name: "Sonde", Type: domain.SecuritySourceSuricata, Enabled: true, CreatedAt: securityAt, UpdatedAt: securityAt,
+		Settings: domain.SecuritySourceSettings{Access: domain.SuricataFile, Path: "/var/log/suricata/eve.json", EventTypes: []domain.SecurityEventKind{domain.EventDNS}},
+	}
+	if err := repository.CreateSecuritySource(ctx, source, sourceAudit("create")); err != nil {
+		t.Fatal(err)
+	}
+	return source
+}
+
+func networkAlert(key, signature, category, address string, severity domain.SecuritySeverity, at time.Time) domain.SecurityEvent {
+	id, given, port, target := int64(2100498), 2, 51234, 443
+	return domain.SecurityEvent{
+		Key: key, Kind: domain.EventAlert, Severity: severity, Title: signature, Category: category, SignatureID: &id, ToolSeverity: &given,
+		Scope: "Ip", Address: address, Port: &port, TargetAddress: "192.0.2.10", TargetPort: &target, Protocol: "TCP", AppProtocol: "tls",
+		Action: "allowed", OccurredAt: at, ReceivedAt: at,
+	}
+}
+
+func TestAnIntakeIsStoredWithItsPosition(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	database := openTestDatabase(t, ctx)
+	repository, store := NewSecuritySourceRepository(database.Client()), NewSecurityEventStore(database)
+	source := suricataSource(t, ctx, repository)
+	alert := networkAlert("a", "ET SCAN", "Attempted Information Leak", "203.0.113.1", domain.SeverityMedium, securityAt)
+	record := networkAlert("b", "example.org", "", "192.0.2.4", domain.SeverityNone, securityAt)
+	record.Kind = domain.EventDNS
+	intake := domain.SecurityIntake{
+		Events: []domain.SecurityEvent{alert, record}, Counts: domain.IntakeCounts{Received: 5, Unreadable: 1}, Position: "1:2:300",
+	}
+	if added, err := store.AddSecurityIntake(ctx, source.Revision(), intake, securityAt); err != nil || added != 2 {
+		t.Fatalf("AddSecurityIntake = (%d, %v)", added, err)
+	}
+	// Nothing moved: the position stays, the counts add up.
+	if _, err := store.AddSecurityIntake(ctx, source.Revision(), domain.SecurityIntake{Counts: domain.IntakeCounts{Received: 2, Dropped: 3, Refused: 4}}, securityAt.Add(time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	counts, err := store.SecurityIntakeCounts(ctx, securityAt.Add(-time.Hour), securityAt.Add(time.Hour))
+	if err != nil || counts[source.ID] != (domain.IntakeCounts{Received: 7, Unreadable: 1, Dropped: 3, Refused: 4}) {
+		t.Fatalf("counts = (%+v, %v)", counts, err)
+	}
+	stored, err := repository.SecuritySource(ctx, source.ID)
+	if err != nil || stored.Position != "1:2:300" || !reflect.DeepEqual(stored.Settings, source.Settings) {
+		t.Fatalf("source = (%+v, %v)", stored, err)
+	}
+	events, err := store.SecurityEvents(ctx, domain.SecurityEventFilter{Kinds: []domain.SecurityEventKind{domain.EventAlert}, Limit: 5})
+	if err != nil || len(events) != 1 {
+		t.Fatalf("alerts = (%+v, %v)", events, err)
+	}
+	event := events[0]
+	event.ID, event.SourceID, event.SourceName, event.SourceType = alert.ID, alert.SourceID, "", ""
+	if !reflect.DeepEqual(event, alert) {
+		t.Fatalf("event = %+v, want %+v", event, alert)
+	}
+	// A record of the traffic is in no number of alerts.
+	window, err := domain.NewSecurityWindow("24h", securityAt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	totals, err := store.SecurityEventCounts(ctx, window)
+	if err != nil || domain.NewSecurityTimelines(window, []uuid.UUID{source.ID}, totals)[0].Total != 1 {
+		t.Fatalf("counted events = (%+v, %v)", totals, err)
+	}
+	if records, err := store.CountTrafficRecords(ctx, []uuid.UUID{source.ID}, window.Start, window.End); err != nil || !reflect.DeepEqual(records, map[domain.SecurityEventKind]int{domain.EventDNS: 1}) {
+		t.Fatalf("records = (%+v, %v)", records, err)
+	}
+	// An intake of a former configuration moves nothing.
+	outdated := source.Revision()
+	outdated.UpdatedAt = outdated.UpdatedAt.Add(-time.Second)
+	if _, err := store.AddSecurityIntake(ctx, outdated, domain.SecurityIntake{Position: "9:9:9"}, securityAt); !errors.Is(err, domain.ErrSecuritySourceNotFound) {
+		t.Fatalf("outdated intake = %v", err)
+	}
+	// The state and the sensor are recorded apart from the position.
+	state := domain.SecuritySourceState{LastSuccessAt: &securityAt, LastReceivedAt: &securityAt, Sensor: &domain.SuricataSensor{ReportedAt: securityAt, Packets: 10, Dropped: 1}}
+	if err := repository.RecordSourceState(ctx, source.Revision(), state); err != nil {
+		t.Fatal(err)
+	}
+	if stored, err = repository.SecuritySource(ctx, source.ID); err != nil || stored.Position != "1:2:300" || !reflect.DeepEqual(stored.Sensor, state.Sensor) || !stored.LastReceivedAt.Equal(securityAt) {
+		t.Fatalf("state = (%+v, %v)", stored, err)
+	}
+	// A new name keeps the position written meanwhile; a new file clears it.
+	stored.Name, stored.Position = "Autre", "stale"
+	if err := repository.UpdateSecuritySource(ctx, stored, sourceAudit("update")); err != nil {
+		t.Fatal(err)
+	}
+	if stored, err = repository.SecuritySource(ctx, source.ID); err != nil || stored.Position != "1:2:300" {
+		t.Fatalf("renamed = (%+v, %v)", stored, err)
+	}
+	stored.Position = ""
+	if err := repository.UpdateSecuritySource(ctx, stored, sourceAudit("update")); err != nil {
+		t.Fatal(err)
+	}
+	if stored, err = repository.SecuritySource(ctx, source.ID); err != nil || stored.Position != "" {
+		t.Fatalf("moved = (%+v, %v)", stored, err)
+	}
+}
+
+func TestSuricataAlertsAreRankedAndSearched(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	database := openTestDatabase(t, ctx)
+	repository, store := NewSecuritySourceRepository(database.Client()), NewSecurityEventStore(database)
+	source := suricataSource(t, ctx, repository)
+	events := []domain.SecurityEvent{
+		networkAlert("1", "ET SCAN", "Leak", "203.0.113.1", domain.SeverityMedium, securityAt.Add(-time.Hour)),
+		networkAlert("2", "ET SCAN", "Leak", "203.0.113.2", domain.SeverityHigh, securityAt.Add(-time.Minute)),
+		networkAlert("3", "GPL ICMP", "", "203.0.113.1", domain.SeverityLow, securityAt.Add(-2*time.Hour)),
+		networkAlert("4", "example.org", "", "203.0.113.9", domain.SeverityNone, securityAt),
+	}
+	events[2].Protocol, events[2].AppProtocol = "ICMP", "failed"
+	events[3].Kind = domain.EventDNS
+	if _, err := store.AddSecurityIntake(ctx, source.Revision(), domain.SecurityIntake{Events: events}, securityAt); err != nil {
+		t.Fatal(err)
+	}
+	ids, from, to := []uuid.UUID{source.ID}, securityAt.Add(-24*time.Hour), securityAt.Add(time.Minute)
+	signatures, distinct, err := store.TopSignatures(ctx, ids, from, to, 1)
+	want := []domain.RankedSignature{{Name: "ET SCAN", Category: "Leak", Severity: domain.SeverityHigh, LastAt: securityAt.Add(-time.Minute), Count: 2}}
+	if err != nil || distinct != 2 || !reflect.DeepEqual(signatures, want) {
+		t.Fatalf("signatures = (%+v, %d, %v), want %+v", signatures, distinct, err, want)
+	}
+	for field, want := range map[ports.RankedField][]domain.RankedItem{
+		ports.RankedCategory: {{Name: "Leak", Count: 2}, {Name: "", Count: 1}},
+		ports.RankedAddress:  {{Name: "203.0.113.1", Count: 2}, {Name: "203.0.113.2", Count: 1}},
+		ports.RankedProtocol: {{Name: "tls", Count: 2}, {Name: "ICMP", Count: 1}},
+	} {
+		items, distinct, err := store.TopEventValues(ctx, field, ids, from, to, 5)
+		if err != nil || distinct != 2 || !reflect.DeepEqual(items, want) {
+			t.Errorf("%s = (%+v, %d, %v), want %+v", field, items, distinct, err, want)
+		}
+	}
+	if _, _, err := store.TopEventValues(ctx, "raw", ids, from, to, 5); err == nil {
+		t.Error("an unknown field is ranked")
+	}
+	if last, err := store.LastAlertAt(ctx, ids); err != nil || last == nil || !last.Equal(securityAt.Add(-time.Minute)) {
+		t.Errorf("last alert = (%v, %v)", last, err)
+	}
+	if last, err := store.LastAlertAt(ctx, nil); err != nil || last != nil {
+		t.Errorf("last alert of no source = (%v, %v)", last, err)
+	}
+	for name, test := range map[string]struct {
+		filter domain.SecurityEventFilter
+		want   int
+	}{
+		"destination":        {domain.SecurityEventFilter{Address: "192.0.2.10"}, 4},
+		"search a category":  {domain.SecurityEventFilter{Search: "leak"}, 2},
+		"search destination": {domain.SecurityEventFilter{Search: "192.0.2"}, 4},
+		"type of source":     {domain.SecurityEventFilter{SourceType: domain.SecuritySourceSuricata}, 4},
+		"another type":       {domain.SecurityEventFilter{SourceType: domain.SecuritySourceCrowdSec}, 0},
+		"records only":       {domain.SecurityEventFilter{Kinds: []domain.SecurityEventKind{domain.EventDNS, domain.EventTLS}}, 1},
+	} {
+		if got, err := store.CountSecurityEvents(ctx, test.filter); err != nil || got != test.want {
+			t.Errorf("%s = (%d, %v), want %d", name, got, err, test.want)
+		}
+	}
+}
+
+func TestTheRecordsOfTheTrafficNeverPushTheAlertsOut(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	database := openTestDatabase(t, ctx)
+	repository, store := NewSecuritySourceRepository(database.Client()), NewSecurityEventStore(database)
+	source := suricataSource(t, ctx, repository)
+	var events []domain.SecurityEvent
+	for i := range 12 {
+		event := networkAlert(fmt.Sprint(i), "x", "", "203.0.113.1", domain.SeverityLow, securityAt.Add(-time.Duration(i)*time.Second))
+		if i < 8 {
+			event.Kind = domain.EventFlow // more recent than every alert
+		}
+		events = append(events, event)
+	}
+	intake := domain.SecurityIntake{Events: events, Counts: domain.IntakeCounts{Received: 12}}
+	if _, err := store.AddSecurityIntake(ctx, source.Revision(), intake, securityAt.Add(-48*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	for {
+		deleted, err := store.PurgeSecurityEvents(ctx, securityAt.Add(-24*time.Hour), 6, 3, 2)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if deleted == 0 {
+			break
+		}
+	}
+	for kind, want := range map[domain.SecurityEventKind]int{domain.EventFlow: 3, domain.EventAlert: 3} {
+		if got, err := store.CountSecurityEvents(ctx, domain.SecurityEventFilter{Kinds: []domain.SecurityEventKind{kind}}); err != nil || got != want {
+			t.Errorf("%s left = (%d, %v), want %d", kind, got, err, want)
+		}
+	}
+	if counts, err := store.SecurityIntakeCounts(ctx, time.Unix(0, 0), securityAt); err != nil || len(counts) != 0 {
+		t.Errorf("old counts of messages = (%+v, %v)", counts, err)
 	}
 }

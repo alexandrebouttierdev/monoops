@@ -48,7 +48,7 @@ export function SecuritySourcesPage() {
       {page.canManage && !page.secretsAvailable && (
         <Notice kind="danger">
           La clé du coffre est absente : MonoOps ne peut ni enregistrer ni lire le secret d’une
-          source.
+          source. Un fichier EVE et un port syslog en clair n’en ont pas besoin.
         </Notice>
       )}
       {page.actionError && (
@@ -62,8 +62,8 @@ export function SecuritySourcesPage() {
           className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-danger/40 bg-card px-5 py-4"
         >
           <p className="min-w-0 flex-[1_1_320px] text-text-primary">
-            Supprimer la source « {pendingDeletion.name} » ? Ses événements et ses décisions sont
-            effacés de MonoOps. Rien ne change dans CrowdSec.
+            Supprimer la source « {pendingDeletion.name} » ? Tout ce qu’elle a apporté est effacé de
+            MonoOps. Rien ne change dans {pendingDeletion.tool}.
           </p>
           <div className="flex gap-2">
             <Button size="sm" onClick={page.cancelDelete}>
@@ -96,8 +96,7 @@ export function SecuritySourcesPage() {
         <div className="grid gap-x-9 sm:grid-cols-2 xl:grid-cols-3">
           <Fact title="Conservation">
             <p>
-              {page.retentionDays} jours ou {page.maxEvents} événements, à la première limite
-              atteinte.
+              {page.retentionDays} jours ou {page.limits}, à la première limite atteinte.
             </p>
             {page.canManage && <RetentionField days={page.retentionDays} />}
           </Fact>
@@ -109,8 +108,8 @@ export function SecuritySourcesPage() {
           </Fact>
           <Fact title="Secrets">
             <p>
-              Chiffrés sur le serveur et jamais renvoyés au navigateur. Changer l’adresse d’une
-              source oblige à ressaisir son secret.
+              Mots de passe, clés et clés privées : chiffrés sur le serveur et jamais renvoyés au
+              navigateur. Changer l’adresse d’une source CrowdSec oblige à ressaisir le sien.
             </p>
           </Fact>
         </div>
@@ -169,9 +168,9 @@ function SourceRow({ row, page }: { row: SecuritySourceRow; page: SecuritySource
           </strong>
           <span className="text-[13px] text-text-secondary">{row.kind}</span>
         </span>
-        {row.address && (
+        {row.target && (
           <span className="min-w-0 flex-[4_1_220px] break-all font-mono text-[12.5px]">
-            {row.address}
+            {row.target}
           </span>
         )}
         <span className="flex flex-[2_1_140px] flex-col gap-0.5">
@@ -229,6 +228,7 @@ function SourceRow({ row, page }: { row: SecuritySourceRow; page: SecuritySource
           {row.problem.remedy}
         </Notice>
       )}
+      {row.certificate && <Notice kind="warning">{row.certificate}</Notice>}
       {row.test && (
         <section
           aria-label={`Test de la source ${row.name}`}

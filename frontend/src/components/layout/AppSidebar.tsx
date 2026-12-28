@@ -80,7 +80,7 @@ export function AppSidebar({
   const { host, online, osLabel } = useHost()
   const { canManageUsers } = useSession()
   const { activeCount, hasCritical } = useOpenAlerts()
-  const { hasCrowdSec } = useSecuritySources()
+  const { tools } = useSecuritySources()
   const alerts = activeCount > 0 ? { count: activeCount, critical: hasCritical } : null
 
   return (
@@ -145,7 +145,7 @@ export function AppSidebar({
               <PanelLeftOpen className="h-4 w-4" />
             </button>
           )}
-          {navigationGroups({ canManageUsers, hasCrowdSec }).map((group) => (
+          {navigationGroups({ canManageUsers, tools }).map((group) => (
             <div key={group.title}>
               <p className={cn('mb-1.5 px-2.5 text-xs text-text-muted', collapsed && 'lg:sr-only')}>
                 {group.title}

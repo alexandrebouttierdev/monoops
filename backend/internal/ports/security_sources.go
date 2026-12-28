@@ -20,7 +20,8 @@ type SecuritySourceRepository interface {
 	// beyond domain.MaxSecuritySources.
 	CreateSecuritySource(ctx context.Context, source domain.SecuritySource, audit domain.AuditEntry) error
 	// UpdateSecuritySource replaces the configuration, the sealed secret and
-	// the state of the collections.
+	// the state of the collections. An empty position starts the reading of
+	// a file again; another one leaves what the collection wrote.
 	UpdateSecuritySource(ctx context.Context, source domain.SecuritySource, audit domain.AuditEntry) error
 	// DeleteSecuritySource deletes the source with its events, counts and
 	// decisions.
@@ -40,6 +41,10 @@ type SecurityEventStore interface {
 	// AddSecurityEvents stores the events not known yet, counts them by
 	// 5-minute bucket and returns how many were new.
 	AddSecurityEvents(ctx context.Context, revision domain.SourceRevision, events []domain.SecurityEvent) (int, error)
+	// AddSecurityIntake stores in one transaction what an input of Suricata
+	// received: its events like AddSecurityEvents, the counts of its
+	// messages at now, and the position the reading goes on from.
+	AddSecurityIntake(ctx context.Context, revision domain.SourceRevision, intake domain.SecurityIntake, now time.Time) (int, error)
 	// HasSecurityEvent reports whether an event of the source is stored.
 	HasSecurityEvent(ctx context.Context, sourceID uuid.UUID, key string) (bool, error)
 	// SyncDecisions makes decisions the active ones of the source: the new
@@ -67,16 +72,67 @@ type SecurityEventStore interface {
 	CountSecurityEvents(ctx context.Context, filter domain.SecurityEventFilter) (int, error)
 	// CountEventAddresses counts the distinct addresses of a period.
 	CountEventAddresses(ctx context.Context, sources []uuid.UUID, from, to time.Time) (int, error)
-	// TopEventTitles ranks the titles of a period, most frequent first.
-	TopEventTitles(ctx context.Context, sources []uuid.UUID, from, to time.Time, limit int) ([]domain.RankedItem, error)
+	// TopEventValues ranks the values of a field among the alerts of a
+	// period, most frequent first, and counts the distinct ones.
+	TopEventValues(ctx context.Context, field RankedField, sources []uuid.UUID, from, to time.Time, limit int) (items []domain.RankedItem, distinct int, err error)
+	// TopSignatures ranks the signatures of a period and counts them.
+	TopSignatures(ctx context.Context, sources []uuid.UUID, from, to time.Time, limit int) (signatures []domain.RankedSignature, distinct int, err error)
+	// LastAlertAt is nil without any stored alert.
+	LastAlertAt(ctx context.Context, sources []uuid.UUID) (*time.Time, error)
+	// CountTrafficRecords counts the stored records of a period by kind.
+	CountTrafficRecords(ctx context.Context, sources []uuid.UUID, from, to time.Time) (map[domain.SecurityEventKind]int, error)
+	// SecurityIntakeCounts sums the messages received by each source.
+	SecurityIntakeCounts(ctx context.Context, from, to time.Time) (map[uuid.UUID]domain.IntakeCounts, error)
 	// CountDecisions counts the active decisions, and the ones ended in
 	// [from, to).
 	CountDecisions(ctx context.Context, sources []uuid.UUID, from, to time.Time) (domain.SecurityDecisionCounts, error)
 
 	// PurgeSecurityEvents deletes at most limit rows of each table older
-	// than before, and the oldest events beyond keep; it returns how many
-	// rows were deleted.
-	PurgeSecurityEvents(ctx context.Context, before time.Time, keep, limit int) (int, error)
+	// than before, the oldest records of the traffic beyond keepRecords and
+	// the oldest events beyond keep; it returns how many rows were deleted.
+	PurgeSecurityEvents(ctx context.Context, before time.Time, keep, keepRecords, limit int) (int, error)
+}
+
+// RankedField is a field of the events that TopEventValues ranks.
+type RankedField string
+
+const (
+	RankedTitle    RankedField = "title"
+	RankedCategory RankedField = "category"
+	RankedAddress  RankedField = "address"
+	RankedProtocol RankedField = "protocol"
+)
+
+// SuricataGateway opens the inputs of the Suricata sources: a file of this
+// machine or a syslog port. Its failures are *domain.SourceError.
+type SuricataGateway interface {
+	// Open prepares the input of a source, and fails when this machine does
+	// not allow it; the file or the port is opened by the first Next. The
+	// reading of a file goes on from source.Position.
+	Open(source domain.SecuritySource, secret string) (SuricataInput, error)
+	// Test checks the input step by step and stores nothing.
+	Test(ctx context.Context, source domain.SecuritySource, secret string) domain.SourceTest
+	// PathAllowed reports whether a file is in the directories the machine
+	// administrator opened to MonoOps.
+	PathAllowed(path string) bool
+	// Directories lists them; SyslogEnabled reports whether ports may be
+	// opened.
+	Directories() []string
+	SyslogEnabled() bool
+	// NewCertificate creates a self-signed certificate for a name or an
+	// address of this machine, and its private key, both in PEM.
+	NewCertificate(name string) (certificate, key string, err error)
+}
+
+// SuricataInput delivers what a source receives. It is used by one goroutine
+// at a time.
+type SuricataInput interface {
+	// Next waits a few seconds at most for something to read; an intake
+	// without any event nor count tells that the input is alive. The next
+	// call goes on after it, stored or not. After an error, the next call
+	// opens the file or the port again.
+	Next(ctx context.Context) (domain.SecurityIntake, error)
+	Close()
 }
 
 // CrowdSecGateway opens a session on a CrowdSec Local API.

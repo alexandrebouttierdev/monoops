@@ -1,11 +1,12 @@
-import { CircleAlert, CircleCheck, Minus } from 'lucide-react'
+import { CircleAlert, CircleCheck, Clock, Minus } from 'lucide-react'
 import { cn } from '../../lib/cn'
-import type { TestStepRow } from '../../lib/securityModule'
+import type { TestStepRow } from '../../lib/securitySource'
 
 const looks = {
   ok: { icon: CircleCheck, tone: 'text-success', said: 'réussie' },
   failed: { icon: CircleAlert, tone: 'text-danger', said: 'en échec' },
   skipped: { icon: Minus, tone: 'text-text-muted', said: 'non vérifiée' },
+  waiting: { icon: Clock, tone: 'text-text-muted', said: 'en attente' },
 }
 
 /** The checks of a source, one by one: which one failed, and what to do. */

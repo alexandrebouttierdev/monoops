@@ -45,6 +45,13 @@ backup_runs_dir: "/var/lib/monoops-backup/runs"
 # signature de la release, sauvegarde la version en place puis installe.
 update_check_enabled: true
 self_update_enabled: true
+# Module Sécurité, Suricata (docs/SECURITY_MODULE.md). Dossiers de la machine
+# dont une source peut lire un fichier EVE JSON : un administrateur de MonoOps
+# choisit un fichier de ces dossiers, jamais ailleurs.
+security_eve_directories: ["/var/log/suricata"]
+# true permet à une source d'ouvrir un port pour recevoir les événements d'un
+# pare-feu par syslog. Aucun port n'est ouvert sans source configurée.
+security_syslog_enabled: false
 # Racine de la machine surveillée. "/" en natif ; l'image Docker la fixe à
 # /host (deployments/docker). À ne pas changer dans une installation native.
 host_root: "/"

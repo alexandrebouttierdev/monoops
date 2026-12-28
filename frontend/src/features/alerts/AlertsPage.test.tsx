@@ -29,7 +29,7 @@ import {
 import { listSecuritySources } from '../../lib/api/securityModule'
 import { getLastUnitAction, listUnits, requestUnitAction } from '../../lib/api/services'
 import { RefreshProvider } from '../../lib/refresh'
-import { securitySource } from '../../test/security'
+import { securitySource, sourceList } from '../../test/security'
 import { AlertsPage } from './AlertsPage'
 
 vi.mock('../../lib/api/alerts', () => ({
@@ -252,12 +252,7 @@ describe('AlertsPage', () => {
     )
     vi.mocked(listAlertRules).mockResolvedValue({ rules, catalog })
     vi.mocked(listContainers).mockResolvedValue([])
-    vi.mocked(listSecuritySources).mockResolvedValue({
-      sources: [securitySource()],
-      secretsAvailable: true,
-      retentionDays: 30,
-      maxEvents: 50_000,
-    })
+    vi.mocked(listSecuritySources).mockResolvedValue(sourceList([securitySource()]))
     vi.mocked(listSilences).mockResolvedValue(silences)
     vi.mocked(listChannels).mockResolvedValue({ channels, secretsAvailable: true })
   })

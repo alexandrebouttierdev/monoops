@@ -40,24 +40,28 @@ const (
 var alertReadings = []int{100, 1000, 5000}
 
 // SecuritySourceInput is a source received from a client. A nil secret keeps
-// the stored one.
+// the stored one. CertificateName asks for a new certificate and its key,
+// made for the name or the address the senders of a TLS source use.
 type SecuritySourceInput struct {
 	Name     string
 	Type     domain.SecuritySourceType
 	Enabled  bool
 	Settings domain.SecuritySourceSettings
 	Secret   *string
+
+	CertificateName string
 }
 
 // SecuritySourceUsecase manages the security sources and reads them
 // (docs/SECURITY_MODULE.md). Run owns one goroutine per enabled source; it
 // only reads the sources and never changes a decision there. Callers of the
 // changes and of the tests must hold domain.PermManageSecurity: a source is
-// an address the Manager connects to.
+// an address the Manager connects to, a file it reads or a port it opens.
 type SecuritySourceUsecase struct {
 	repo     ports.SecuritySourceRepository
 	store    ports.SecurityEventStore
 	crowdsec ports.CrowdSecGateway
+	suricata ports.SuricataGateway
 	// box is nil without a secrets key: no source can then be added.
 	box    ports.SecretBox
 	audit  ports.AuditRecorder
@@ -74,15 +78,21 @@ type SecuritySourceUsecase struct {
 }
 
 func NewSecuritySourceUsecase(repo ports.SecuritySourceRepository, store ports.SecurityEventStore, crowdsec ports.CrowdSecGateway,
-	box ports.SecretBox, audit ports.AuditRecorder, logger *zap.Logger) *SecuritySourceUsecase {
+	suricata ports.SuricataGateway, box ports.SecretBox, audit ports.AuditRecorder, logger *zap.Logger) *SecuritySourceUsecase {
 	return &SecuritySourceUsecase{
-		repo: repo, store: store, crowdsec: crowdsec, box: box, audit: audit, logger: logger, now: time.Now,
+		repo: repo, store: store, crowdsec: crowdsec, suricata: suricata, box: box, audit: audit, logger: logger, now: time.Now,
 		reload: make(chan struct{}, 1), purge: make(chan struct{}, 1),
 	}
 }
 
 // SecretsAvailable reports whether the secrets key is loaded.
 func (u *SecuritySourceUsecase) SecretsAvailable() bool { return u.box != nil }
+
+// EVEDirectories lists the directories whose files a source may read, and
+// SyslogEnabled reports whether a source may open a port: both are chosen in
+// manager.yaml.
+func (u *SecuritySourceUsecase) EVEDirectories() []string { return u.suricata.Directories() }
+func (u *SecuritySourceUsecase) SyslogEnabled() bool      { return u.suricata.SyslogEnabled() }
 
 func signal(channel chan struct{}) {
 	select {
@@ -95,18 +105,44 @@ func (u *SecuritySourceUsecase) Sources(ctx context.Context) ([]domain.SecurityS
 	return u.repo.SecuritySources(ctx)
 }
 
-func sourceFromInput(input SecuritySourceInput) (domain.SecuritySource, error) {
+// fromInput validates a source and its secret, nil when none was given. The
+// certificate asked for is created here, with its key as the secret.
+func (u *SecuritySourceUsecase) fromInput(input SecuritySourceInput) (domain.SecuritySource, *string, error) {
 	source := domain.SecuritySource{Name: input.Name, Type: input.Type, Enabled: input.Enabled, Settings: input.Settings}
+	secret := input.Secret
+	if input.CertificateName != "" {
+		if source.Settings.Protocol != domain.SyslogTLS || source.Settings.Certificate != "" || secret != nil || !domain.ValidCertificateName(input.CertificateName) {
+			return source, nil, fmt.Errorf("%w: certificateName must be a host name or an IP address, for a TLS source without another certificate", domain.ErrInvalidSecuritySource)
+		}
+		certificate, key, err := u.suricata.NewCertificate(input.CertificateName)
+		if err != nil {
+			return source, nil, err
+		}
+		source.Settings.Certificate, secret = certificate, &key
+	}
 	source, err := source.Validate()
 	if err != nil {
-		return domain.SecuritySource{}, err
+		return source, nil, err
 	}
-	if input.Secret != nil {
-		if err := domain.ValidateSourceSecret(*input.Secret); err != nil {
-			return domain.SecuritySource{}, err
+	if secret != nil {
+		if err := source.ValidateSecret(*secret); err != nil {
+			return source, nil, err
 		}
 	}
-	return source, nil
+	return source, secret, nil
+}
+
+// checkAllowed refuses the file or the port that manager.yaml does not open.
+// A source that is not enabled reads nothing and can still be changed.
+func (u *SecuritySourceUsecase) checkAllowed(source domain.SecuritySource) error {
+	switch {
+	case !source.Enabled:
+	case source.Settings.Access == domain.SuricataFile && !u.suricata.PathAllowed(source.Settings.Path):
+		return fmt.Errorf("%w: path must be a file of a directory listed in security_eve_directories", domain.ErrInvalidSecuritySource)
+	case source.Settings.Access == domain.SuricataSyslog && !u.suricata.SyslogEnabled():
+		return domain.ErrSyslogDisabled
+	}
+	return nil
 }
 
 func (u *SecuritySourceUsecase) seal(source domain.SecuritySource, secret string) (string, error) {
@@ -116,7 +152,11 @@ func (u *SecuritySourceUsecase) seal(source domain.SecuritySource, secret string
 	return u.box.Seal([]byte(secret), domain.SecuritySourceAssociatedData(source.ID))
 }
 
+// unseal returns the secret of a source, empty for one that has none.
 func (u *SecuritySourceUsecase) unseal(source domain.SecuritySource) (string, error) {
+	if !source.NeedsSecret() {
+		return "", nil
+	}
 	if u.box == nil {
 		return "", domain.ErrSecretsUnavailable
 	}
@@ -130,17 +170,22 @@ func (u *SecuritySourceUsecase) unseal(source domain.SecuritySource) (string, er
 // CreateSource validates and stores a source with its secret sealed, then
 // starts its collection.
 func (u *SecuritySourceUsecase) CreateSource(ctx context.Context, actor domain.User, input SecuritySourceInput, requestID string) (domain.SecuritySource, error) {
-	source, err := sourceFromInput(input)
+	source, secret, err := u.fromInput(input)
 	if err != nil {
 		return domain.SecuritySource{}, err
 	}
-	if input.Secret == nil {
-		return domain.SecuritySource{}, domain.ErrSourceSecretRequired
+	if err := u.checkAllowed(source); err != nil {
+		return domain.SecuritySource{}, err
 	}
 	now := u.now().UTC()
 	source.ID, source.CreatedAt, source.UpdatedAt = uuid.New(), now, now
-	if source.SealedSecret, err = u.seal(source, *input.Secret); err != nil {
-		return domain.SecuritySource{}, err
+	switch {
+	case secret != nil:
+		if source.SealedSecret, err = u.seal(source, *secret); err != nil {
+			return domain.SecuritySource{}, err
+		}
+	case source.NeedsSecret():
+		return domain.SecuritySource{}, domain.ErrSourceSecretRequired
 	}
 	u.changes.Lock()
 	defer u.changes.Unlock()
@@ -170,10 +215,13 @@ func (u *SecuritySourceUsecase) checkNotRead(ctx context.Context, source domain.
 
 // UpdateSource replaces the configuration of a source. A new address, access
 // or login needs the secret again: the stored one is never sent to a target
-// it was not given for.
+// it was not given for. A private key follows its certificate.
 func (u *SecuritySourceUsecase) UpdateSource(ctx context.Context, actor domain.User, id uuid.UUID, input SecuritySourceInput, requestID string) (domain.SecuritySource, error) {
-	source, err := sourceFromInput(input)
+	source, secret, err := u.fromInput(input)
 	if err != nil {
+		return domain.SecuritySource{}, err
+	}
+	if err := u.checkAllowed(source); err != nil {
 		return domain.SecuritySource{}, err
 	}
 	u.changes.Lock()
@@ -185,16 +233,17 @@ func (u *SecuritySourceUsecase) UpdateSource(ctx context.Context, actor domain.U
 	if source.Type != current.Type {
 		return domain.SecuritySource{}, fmt.Errorf("%w: the type of a source cannot change", domain.ErrInvalidSecuritySource)
 	}
-	sameTarget := current.SameTarget(source)
+	sameTarget, sameInput := current.SameTarget(source), current.SameInput(source)
 	source.ID, source.CreatedAt, source.UpdatedAt = id, current.CreatedAt, u.now().UTC()
 	if err := u.checkNotRead(ctx, source); err != nil {
 		return domain.SecuritySource{}, err
 	}
 	switch {
-	case input.Secret != nil:
-		if source.SealedSecret, err = u.seal(source, *input.Secret); err != nil {
+	case secret != nil:
+		if source.SealedSecret, err = u.seal(source, *secret); err != nil {
 			return domain.SecuritySource{}, err
 		}
+	case !source.NeedsSecret():
 	case !sameTarget:
 		return domain.SecuritySource{}, domain.ErrSourceSecretRequired
 	default:
@@ -202,8 +251,12 @@ func (u *SecuritySourceUsecase) UpdateSource(ctx context.Context, actor domain.U
 	}
 	// The outcome of the former collections says nothing of a new target, a
 	// new secret or a source enabled again.
-	if sameTarget && input.Secret == nil && (current.Enabled || !source.Enabled) {
-		source.SecuritySourceState = current.SecuritySourceState
+	if sameInput {
+		// What came before still came, and a file goes on from there.
+		source.Position, source.LastReceivedAt = current.Position, current.LastReceivedAt
+		if secret == nil && (current.Enabled || !source.Enabled) {
+			source.SecuritySourceState = current.SecuritySourceState
+		}
 	}
 	if err := u.repo.UpdateSecuritySource(ctx, source, sourceAuditEntry(actor, id.String(), "update", requestID)); err != nil {
 		return domain.SecuritySource{}, err
@@ -241,14 +294,19 @@ func (u *SecuritySourceUsecase) TestSource(ctx context.Context, actor domain.Use
 		return domain.SourceTest{}, domain.ErrSourceTestRunning
 	}
 	defer u.testing.Unlock()
-	session, err := u.crowdsec.Open(source, secret)
-	if err != nil {
-		return domain.SourceTest{}, err
-	}
-	defer session.Close()
 	testCtx, cancel := context.WithTimeout(ctx, sourceTestTimeout)
 	defer cancel()
-	test := session.Test(testCtx)
+	var test domain.SourceTest
+	if source.Type == domain.SecuritySourceSuricata {
+		test = u.suricata.Test(testCtx, source, secret)
+	} else {
+		session, err := u.crowdsec.Open(source, secret)
+		if err != nil {
+			return domain.SourceTest{}, err
+		}
+		defer session.Close()
+		test = session.Test(testCtx)
+	}
 	target := auditNewSource
 	if id != nil {
 		target = id.String()
@@ -265,9 +323,10 @@ func (u *SecuritySourceUsecase) TestSource(ctx context.Context, actor domain.Use
 
 func (u *SecuritySourceUsecase) testedSource(ctx context.Context, id *uuid.UUID, input *SecuritySourceInput) (domain.SecuritySource, string, error) {
 	var source, current domain.SecuritySource
+	var secret *string
 	var err error
 	if input != nil {
-		if source, err = sourceFromInput(*input); err != nil {
+		if source, secret, err = u.fromInput(*input); err != nil {
 			return source, "", err
 		}
 	}
@@ -275,15 +334,24 @@ func (u *SecuritySourceUsecase) testedSource(ctx context.Context, id *uuid.UUID,
 		if current, err = u.repo.SecuritySource(ctx, *id); err != nil {
 			return source, "", err
 		}
+		if input == nil {
+			source = current
+		}
+		source.ID = current.ID
+		if current.SameInput(source) {
+			source.LastReceivedAt = current.LastReceivedAt
+		}
 	}
 	switch {
-	case input != nil && input.Secret != nil:
-		return source, *input.Secret, nil
-	case id == nil, input != nil && !current.SameTarget(source):
+	case secret != nil:
+		return source, *secret, nil
+	case !source.NeedsSecret():
+		return source, "", nil
+	case id == nil, !current.SameTarget(source):
 		return source, "", domain.ErrSourceSecretRequired
 	}
-	secret, err := u.unseal(current)
-	return current, secret, err
+	stored, err := u.unseal(current)
+	return source, stored, err
 }
 
 // RetentionDays is the retention of the events, in days.
@@ -411,6 +479,10 @@ func (u *SecuritySourceUsecase) follow(ctx context.Context, source domain.Securi
 		u.record(ctx, logger, source, state.Failed(&domain.SourceError{Code: domain.SourceErrSecrets}, u.now().UTC()))
 		return
 	}
+	if source.Type == domain.SecuritySourceSuricata {
+		u.followSuricata(ctx, logger, source, secret)
+		return
+	}
 	session, err := u.crowdsec.Open(source, secret)
 	if err != nil {
 		logger.Warn("a security source cannot be used", zap.Error(err))
@@ -446,13 +518,21 @@ func (u *SecuritySourceUsecase) follow(ctx context.Context, source domain.Securi
 			// of the source.
 			logger.Warn("could not store what a security source reported", zap.Error(err))
 		}
-		timer := time.NewTimer(sourceDelay(source.Interval(), failures))
-		select {
-		case <-ctx.Done():
-			timer.Stop()
+		if !pause(ctx, sourceDelay(source.Interval(), failures)) {
 			return
-		case <-timer.C:
 		}
+	}
+}
+
+// pause waits for delay; false when ctx was cancelled first.
+func pause(ctx context.Context, delay time.Duration) bool {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-timer.C:
+		return true
 	}
 }
 
@@ -558,7 +638,7 @@ func (u *SecuritySourceUsecase) purgeEvents(ctx context.Context) {
 	}
 	before := u.now().UTC().AddDate(0, 0, -days)
 	for {
-		deleted, err := u.store.PurgeSecurityEvents(ctx, before, domain.MaxSecurityEvents, purgeBatchSize)
+		deleted, err := u.store.PurgeSecurityEvents(ctx, before, domain.MaxSecurityEvents, domain.MaxSecurityRecords, purgeBatchSize)
 		if err != nil {
 			if !errors.Is(err, context.Canceled) {
 				u.logger.Warn("could not purge the security events", zap.Error(err))

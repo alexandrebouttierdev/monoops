@@ -330,7 +330,7 @@ function RuleForm({ page }: { page: AlertRulesPanelModel }) {
               <Field
                 id="ruleSecuritySeverity"
                 label="Sévérité des événements"
-                hint="CrowdSec ne donne pas de sévérité à ses alertes."
+                hint="Celle de Suricata. CrowdSec n’en donne pas à ses alertes."
               >
                 <Select
                   id="ruleSecuritySeverity"
@@ -347,7 +347,7 @@ function RuleForm({ page }: { page: AlertRulesPanelModel }) {
               <Field
                 id="ruleMatch"
                 label="Contenant (facultatif)"
-                hint="Scénario, message ou adresse."
+                hint="Scénario, signature, catégorie, message ou adresse."
                 error={errors.match?.message}
               >
                 <input

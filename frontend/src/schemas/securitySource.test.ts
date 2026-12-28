@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emptySourceValues } from '../lib/securityModule'
+import { newSourceValues } from '../lib/securitySource'
 import {
   crossesNetworkInClear,
   securitySourceSchema,
@@ -7,8 +7,8 @@ import {
 } from './securitySource'
 
 function issues(values: Partial<SecuritySourceValues>, secretKept = false): string[] {
-  const result = securitySourceSchema(() => secretKept).safeParse({
-    ...emptySourceValues,
+  const result = securitySourceSchema({ secretKept: () => secretKept, directories: [] }).safeParse({
+    ...newSourceValues(),
     name: 'LAPI',
     secret: 'x',
     ...values,

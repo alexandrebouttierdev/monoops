@@ -11,8 +11,8 @@ export function NoSource({ canManage }: { canManage: boolean }) {
           Aucune source de sécurité
         </h1>
         <p className="max-w-[520px] text-pretty text-text-secondary">
-          MonoOps peut afficher ce que CrowdSec a déjà détecté. Il ne l’installe pas et ne bloque
-          rien lui-même.
+          MonoOps peut afficher ce que CrowdSec et Suricata ont déjà détecté. Il ne les installe pas
+          et ne bloque rien lui-même.
         </p>
         {canManage ? (
           <LinkButton to="/security/sources/new" variant="primary" className="mt-3">
@@ -25,13 +25,22 @@ export function NoSource({ canManage }: { canManage: boolean }) {
           </p>
         )}
       </section>
-      <section className="flex max-w-3xl flex-col gap-1.5 border-t border-line-strong px-0.5 py-4">
-        <h2 className="text-[14.5px] font-semibold text-text-primary">CrowdSec</h2>
-        <p className="text-pretty text-[13px] text-text-secondary">
-          Alertes, scénarios et décisions actives, lus sur l’API locale avec un compte Machine. Une
-          clé Bouncer donne les décisions seulement.
-        </p>
-      </section>
+      <div className="grid gap-x-9 md:grid-cols-2">
+        <section className="flex flex-col gap-1.5 border-t border-line-strong px-0.5 py-4">
+          <h2 className="text-[14.5px] font-semibold text-text-primary">CrowdSec</h2>
+          <p className="text-pretty text-[13px] text-text-secondary">
+            Alertes, scénarios et décisions actives, lus sur l’API locale avec un compte Machine.
+            Une clé Bouncer donne les décisions seulement.
+          </p>
+        </section>
+        <section className="flex flex-col gap-1.5 border-t border-line-strong px-0.5 py-4">
+          <h2 className="text-[14.5px] font-semibold text-text-primary">Suricata</h2>
+          <p className="text-pretty text-[13px] text-text-secondary">
+            Alertes, signatures et adresses, lues dans un fichier EVE de cette machine ou reçues par
+            syslog d’un pare-feu. Suricata n’a pas besoin d’être installé ici.
+          </p>
+        </section>
+      </div>
     </>
   )
 }

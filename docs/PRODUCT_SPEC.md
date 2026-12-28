@@ -46,8 +46,9 @@ L'installation doit rester légère : un binaire, un fichier de base et le proxy
 - Démarrage, arrêt et redémarrage d'un conteneur, désactivés par défaut, réservés aux `operator` et `admin` (décision D-5). Aucune création, suppression, exec, `kill`, `pause`, nettoyage ni autre administration Docker.
 
 ### Sécurité (module optionnel)
-- Lecture des alertes et des décisions de CrowdSec par sa LAPI, sur la machine ou ailleurs, avec un compte Machine ou une clé Bouncer (guide : [SECURITY_MODULE.md](./SECURITY_MODULE.md)). Suricata est prévu, pas livré.
-- Synthèse, événements filtrables, page CrowdSec, gestion des sources par un administrateur avec test par étapes.
+- Lecture des alertes et des décisions de CrowdSec par sa LAPI, sur la machine ou ailleurs, avec un compte Machine ou une clé Bouncer (guide : [SECURITY_MODULE.md](./SECURITY_MODULE.md)).
+- Lecture des alertes de Suricata par son fichier EVE JSON sur la machine, ou reçues par syslog d'un pare-feu ou d'une autre machine ; relevés du trafic (DNS, HTTP, TLS, flux, anomalies) sur demande, comptés à part.
+- Synthèse, événements filtrables, pages CrowdSec et Suricata, gestion des sources par un administrateur avec test par étapes.
 - Lecture seule : aucun bannissement, débannissement ni réglage de l'outil.
 - Deux types de règles d'alerte (source injoignable, événements nombreux) ; aucun événement n'est notifié un par un.
 - Une donnée inconnue est dite inconnue, jamais zéro ; alertes, décisions et adresses ne sont pas additionnées ; aucune corrélation n'est annoncée ; aucune sévérité n'est inventée.
@@ -97,7 +98,7 @@ Limites connues, à ne pas présenter comme fonctionnelles :
 - Aucun journal de conteneur.
 - Le passage de PostgreSQL à SQLite ne migre pas les données existantes.
 - Installation avec Docker : sauvegardes, vulnérabilités, tâches de maintenance et actions sur les services absentes, faute d'unités systemd fournies ; mise à jour annoncée, à lancer sur la machine ; services systemd visibles avec `compose.systemd.yaml` seulement. Docker rootless, Podman et SELinux non essayés.
-- Module Sécurité : CrowdSec seulement. Suricata, le récepteur syslog et la réception HTTP sont prévus, pas livrés. Essayé avec CrowdSec 1.8.3 seulement (SECURITY_MODULE.md § 7).
+- Module Sécurité : la réception HTTP pour un collecteur distant est prévue, pas livrée. Essayé avec CrowdSec 1.8.3 et Suricata 7.0.17 et 8.0.9 ; la réception syslog n'a pas été essayée avec un vrai OPNsense, rsyslog ni syslog-ng (SECURITY_MODULE.md § 8).
 - La mise à jour de MonoOps depuis l'interface (SPEC_ADMINISTRATION.md § 8 quater) n'installe que la dernière release signée, sur un clic ; pas d'installation automatique, de version bêta ni de retour volontaire à une ancienne version.
 
 ## 7. Décisions produit
@@ -112,7 +113,7 @@ Ouvertes : voir SPEC_ADMINISTRATION.md § 10.
 
 ## 8. Historique
 
-- 28 décembre 2026 : module Sécurité, avec CrowdSec comme premier outil (décision D-16).
+- 28 décembre 2026 : module Sécurité, avec CrowdSec puis Suricata (décision D-16).
 - 27 décembre 2026 : installation avec Docker, au même rang que l'installation native (décision D-17).
 - 27 décembre 2026 : lecture de la dernière release de MonoOps et mise à jour depuis l'interface, avec releases signées (décision D-15).
 - 2.3 — 23 novembre 2026 : sessions consultables et révocables, expiration par inactivité, verrouillage de compte, réseaux autorisés, journal d'audit consultable et exportable, audit des refus (phase 1B) ; réinitialisation de mot de passe par un administrateur et changement imposé du mot de passe par défaut ; coffre de secrets, double authentification TOTP, codes de secours et second facteur exigible des administrateurs (phase 1C) ; lecture du journal système par `journalctl` (phase 2) ; services système en lecture par D-Bus et événements d'échec des unités (phase 3).

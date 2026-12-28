@@ -43,9 +43,10 @@ func TestDefaultAlertRulesAreSeeded(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AlertRules: %v", err)
 	}
-	// Six from 007, the backup rule from 011, two security rules from 022.
-	if len(rules) != 9 {
-		t.Fatalf("seeded %d rules, want 9", len(rules))
+	// Six from 007, the backup rule from 011, two security rules from 022,
+	// one from 023.
+	if len(rules) != 10 {
+		t.Fatalf("seeded %d rules, want 10", len(rules))
 	}
 	for _, rule := range rules {
 		// Security events are too frequent to notify without a choice.
@@ -130,7 +131,7 @@ func TestAlertRulesAreBounded(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	repository := NewAlertRepository(openTestDatabase(t, ctx).Client())
-	for i := 9; i < domain.MaxAlertRules; i++ {
+	for i := 10; i < domain.MaxAlertRules; i++ {
 		if err := repository.CreateAlertRule(ctx, customRule("rule"), alertAudit("alert_rule.create")); err != nil {
 			t.Fatalf("rule %d: %v", i, err)
 		}

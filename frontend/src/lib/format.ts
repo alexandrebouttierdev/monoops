@@ -1,6 +1,7 @@
 const decimalFormat = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 })
 const integerFormat = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 0 })
 const dayFormat = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' })
+const dateFormat = new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium' })
 const loadFormat = new Intl.NumberFormat('fr-FR', {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -123,6 +124,13 @@ export function formatDay(value: string | null | undefined): string {
   if (!value) return '—'
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? '—' : dayFormat.format(date)
+}
+
+/** Day, month and year: "4 déc. 2026". */
+export function formatDate(value: string | null | undefined): string {
+  if (!value) return '—'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '—' : dateFormat.format(date)
 }
 
 /** Load average, always two decimals: "0,69". */

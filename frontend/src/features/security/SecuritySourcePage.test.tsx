@@ -1,5 +1,6 @@
 import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   createSecuritySource,
@@ -9,7 +10,13 @@ import {
 } from '../../lib/api/securityModule'
 import type { Role } from '../../lib/api/auth'
 import { renderRoute } from '../../test/renderRoute'
-import { securitySource } from '../../test/security'
+import {
+  eveSource,
+  securitySource,
+  sourceList,
+  sourceTest,
+  syslogSource,
+} from '../../test/security'
 import { SecuritySourcePage } from './SecuritySourcePage'
 
 vi.mock('../../lib/api/securityModule', () => ({
@@ -37,30 +44,25 @@ describe('SecuritySourcePage', () => {
   beforeEach(() => {
     session.role = 'admin'
     vi.resetAllMocks()
-    vi.mocked(listSecuritySources).mockResolvedValue({
-      sources: [securitySource()],
-      secretsAvailable: true,
-      retentionDays: 30,
-      maxEvents: 50_000,
-    })
+    vi.mocked(listSecuritySources).mockResolvedValue(sourceList([securitySource()]))
   })
 
   it('tests the values typed before anything is stored, then adds the source', async () => {
-    vi.mocked(testSecuritySource).mockResolvedValue({
-      ok: false,
-      steps: [
-        { name: 'address', status: 'ok', error: null },
-        { name: 'certificate', status: 'skipped', error: null },
-        {
-          name: 'authentication',
-          status: 'failed',
-          error: { code: 'authentication', status: 401 },
-        },
-        { name: 'read', status: 'skipped', error: null },
-      ],
-      alerts: null,
-      decisions: null,
-    })
+    vi.mocked(testSecuritySource).mockResolvedValue(
+      sourceTest({
+        ok: false,
+        steps: [
+          { name: 'address', status: 'ok', error: null },
+          { name: 'certificate', status: 'skipped', error: null },
+          {
+            name: 'authentication',
+            status: 'failed',
+            error: { code: 'authentication', status: 401 },
+          },
+          { name: 'read', status: 'skipped', error: null },
+        ],
+      }),
+    )
     vi.mocked(createSecuritySource).mockResolvedValue(securitySource())
     add()
     await userEvent.type(await field('Nom'), 'LAPI')
@@ -130,6 +132,68 @@ describe('SecuritySourcePage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Enregistrer' }))
     expect(await screen.findByText('Nombre maximal atteint')).toBeInTheDocument()
     expect(await field('Nom')).toHaveValue('LAPI locale')
+  })
+
+  it('adds an EVE file without any secret', async () => {
+    vi.mocked(createSecuritySource).mockResolvedValue(eveSource())
+    add()
+    await userEvent.click(await screen.findByRole('button', { name: /^Suricata, fichier/ }))
+    expect(screen.queryByLabelText('Mot de passe')).not.toBeInTheDocument()
+    expect(screen.getByText(/Dossiers autorisés sur cette machine : \/var\/log/)).toBeVisible()
+    await userEvent.type(await field('Nom'), 'Sonde')
+    await userEvent.click(screen.getByLabelText(/^DNS/))
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter la source' }))
+    await waitFor(() => expect(address()).toBe('/security/sources'))
+    expect(vi.mocked(createSecuritySource).mock.calls[0][0]).toEqual({
+      name: 'Sonde',
+      type: 'suricata',
+      enabled: true,
+      access: 'file',
+      settings: { path: '/var/log/suricata/eve.json', eventTypes: ['dns'] },
+    })
+  })
+
+  it('shows the certificate to give to the sender once the port is added', async () => {
+    const added = syslogSource()
+    vi.mocked(createSecuritySource).mockImplementation(async () => {
+      vi.mocked(listSecuritySources).mockResolvedValue(sourceList([added]))
+      return added
+    })
+    renderRoute(
+      '/security/sources/*',
+      '/security/sources/new',
+      <Routes>
+        <Route path="new" element={<SecuritySourcePage />} />
+        <Route path=":sourceID" element={<SecuritySourcePage />} />
+      </Routes>,
+    )
+    await userEvent.click(await screen.findByRole('button', { name: /^Suricata, syslog/ }))
+    await userEvent.type(await field('Nom'), 'Pare-feu')
+    await userEvent.type(await field('Expéditeurs autorisés'), '192.0.2.1')
+    await retype('Adresse de MonoOps vue par l’expéditeur', 'monoops.example')
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter la source' }))
+    expect(await screen.findByText(/Il reste à donner le certificat/)).toBeInTheDocument()
+    expect(address()).toBe('/security/sources/fw')
+    expect(screen.getByRole('link', { name: 'Télécharger' })).toHaveAttribute(
+      'download',
+      'monoops-syslog.pem',
+    )
+    expect(screen.getByLabelText('Certificat présenté aux expéditeurs')).toHaveValue('keep')
+    expect(vi.mocked(createSecuritySource).mock.calls[0][0]).toMatchObject({
+      certificateName: 'monoops.example',
+      settings: { protocol: 'tls', port: 6514, senders: ['192.0.2.1'], certificate: '' },
+    })
+  })
+
+  it('says what the configuration of the machine forbids', async () => {
+    vi.mocked(listSecuritySources).mockResolvedValue(
+      sourceList([], { syslogEnabled: false, eveDirectories: [] }),
+    )
+    add()
+    await userEvent.click(await screen.findByRole('button', { name: /^Suricata, syslog/ }))
+    expect(screen.getByText('security_syslog_enabled')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /^Suricata, fichier/ }))
+    expect(screen.getByText('security_eve_directories')).toBeInTheDocument()
   })
 
   it('refuses who is not an administrator and an unknown source', async () => {

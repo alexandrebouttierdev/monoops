@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"monoops/backend/internal/adapters/eventjson"
 	"monoops/backend/internal/domain"
 )
 
@@ -111,9 +112,6 @@ func toDecision(answer decisionAnswer, startedAt *time.Time, now time.Time) (dom
 	}.Clean()
 }
 
-// sensitiveKeys are parts of the names whose value is never stored.
-var sensitiveKeys = []string{"password", "passwd", "secret", "token", "cookie", "authorization", "api_key", "apikey", "body", "http_args"}
-
 // cleanAlert keeps the original alert readable: its first log lines, without
 // what may hold a secret, within domain.MaxSecurityRawBytes.
 func cleanAlert(raw json.RawMessage) string {
@@ -128,10 +126,10 @@ func cleanAlert(raw json.RawMessage) string {
 	if decisions, _ := alert["decisions"].([]any); len(decisions) > maxRawDecisions {
 		alert["decisions"], alert["decisions_omitted"] = decisions[:maxRawDecisions], len(decisions)-maxRawDecisions
 	}
-	cleaned, _ := cleanValue(alert).(map[string]any)
+	cleaned, _ := eventjson.Clean(alert).(map[string]any)
 	for _, keep := range []int{maxRawEvents, 3, 1, 0} {
 		kept := events[:min(keep, len(events))]
-		cleaned["events"] = cleanValue(kept)
+		cleaned["events"] = eventjson.Clean(kept)
 		if omitted := len(events) - len(kept); omitted > 0 {
 			cleaned["events_omitted"] = omitted
 		}
@@ -140,53 +138,4 @@ func cleanAlert(raw json.RawMessage) string {
 		}
 	}
 	return ""
-}
-
-func cleanValue(value any) any {
-	switch v := value.(type) {
-	case map[string]any:
-		out := make(map[string]any, len(v))
-		// CrowdSec writes its metadata as {"key": name, "value": text}.
-		name, isPair := v["key"].(string)
-		for key, element := range v {
-			if sensitive(key) || (isPair && key == "value" && sensitive(name)) {
-				element = "[masqué]"
-			}
-			out[domain.CleanSecurityText(key, domain.MaxSecurityFieldBytes)] = cleanValue(element)
-		}
-		return out
-	case []any:
-		out := make([]any, len(v))
-		for i, element := range v {
-			out[i] = cleanValue(element)
-		}
-		return out
-	case string:
-		return domain.CleanSecurityText(maskQuery(v), domain.MaxSecurityMessageBytes)
-	}
-	return value
-}
-
-func sensitive(name string) bool {
-	name = strings.ToLower(name)
-	for _, part := range sensitiveKeys {
-		if strings.Contains(name, part) {
-			return true
-		}
-	}
-	return false
-}
-
-// maskQuery drops the parameters of a URL or of a request path: they often
-// carry a token.
-func maskQuery(text string) string {
-	at := strings.IndexByte(text, '?')
-	if at < 0 || !strings.Contains(text[:at], "/") {
-		return text
-	}
-	rest := ""
-	if end := strings.IndexAny(text[at:], " \"'"); end >= 0 {
-		rest = text[at+end:]
-	}
-	return text[:at] + "?[masqué]" + rest
 }

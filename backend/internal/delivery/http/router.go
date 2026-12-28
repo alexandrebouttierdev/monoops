@@ -201,6 +201,7 @@ func NewRouter(logger *zap.Logger, services Services, sessionSecure bool, webRoo
 						module.Use(requireSecurityModule(securitySources, securityEvents))
 						module.Get("/security/overview", securityOverviewHandler(securityEvents))
 						module.Get("/security/crowdsec", crowdSecHandler(securityEvents))
+						module.Get("/security/suricata", suricataHandler(securityEvents))
 						module.Get("/security/events", listSecurityEventsHandler(securityEvents))
 						module.Get("/security/events/{eventID}", securityEventHandler(securityEvents))
 						module.Get("/security/decisions", listSecurityDecisionsHandler(securityEvents))

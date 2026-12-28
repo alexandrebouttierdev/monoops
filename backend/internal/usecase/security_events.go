@@ -2,6 +2,7 @@ package usecase
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"monoops/backend/internal/domain"
@@ -10,8 +11,17 @@ import (
 	"github.com/google/uuid"
 )
 
-// overviewEvents is the number of events shown by the overview.
-const overviewEvents = 6
+const (
+	// overviewEvents is the number of events shown by the overview, and
+	// seriousEvents the critical and high ones among a period.
+	overviewEvents = 6
+	seriousEvents  = 3
+	// suricataEvents is the number of last alerts on the Suricata page.
+	suricataEvents = 5
+)
+
+// alertsOnly leaves the records of the traffic out.
+var alertsOnly = []domain.SecurityEventKind{domain.EventAlert}
 
 // SecurityEventUsecase reads what the security sources reported. Nothing it
 // returns holds a secret; the addresses of the sources are for the
@@ -35,7 +45,13 @@ type SecurityOverview struct {
 	Timelines []domain.SecurityTimeline
 	// CrowdSec is nil without an enabled CrowdSec source.
 	CrowdSec *domain.CrowdSecSummary
+	// Suricata is nil without an enabled Suricata source.
+	Suricata *domain.SuricataSummary
 	Latest   []domain.SecurityEvent
+	// SeriousCount counts the critical and high alerts of the period, and
+	// Serious holds the last ones.
+	SeriousCount int
+	Serious      []domain.SecurityEvent
 }
 
 // CrowdSecOverview is the part of the overview about the CrowdSec sources.
@@ -44,6 +60,19 @@ type CrowdSecOverview struct {
 	Sources   []domain.SecuritySource
 	Timelines []domain.SecurityTimeline
 	Summary   *domain.CrowdSecSummary
+}
+
+// SuricataOverview is the part of the overview about the Suricata sources.
+type SuricataOverview struct {
+	Window    domain.SecurityWindow
+	Sources   []domain.SecuritySource
+	Timelines []domain.SecurityTimeline
+	Summary   *domain.SuricataSummary
+	Latest    []domain.SecurityEvent
+	// Intake counts the messages of the period by source; Records the
+	// records of the traffic, which are not alerts.
+	Intake  map[uuid.UUID]domain.IntakeCounts
+	Records map[domain.SecurityEventKind]int
 }
 
 func (u *SecurityEventUsecase) Overview(ctx context.Context, windowName string) (SecurityOverview, error) {
@@ -62,8 +91,115 @@ func (u *SecurityEventUsecase) Overview(ctx context.Context, windowName string) 
 	if overview.CrowdSec, err = u.crowdSec(ctx, window, overview.Sources, overview.Timelines, now); err != nil {
 		return SecurityOverview{}, err
 	}
-	overview.Latest, err = u.store.SecurityEvents(ctx, domain.SecurityEventFilter{Limit: overviewEvents})
+	if overview.Suricata, err = u.suricata(ctx, window, overview.Sources, overview.Timelines, now); err != nil {
+		return SecurityOverview{}, err
+	}
+	for _, timeline := range overview.Timelines {
+		severities := timeline.Severities()
+		overview.SeriousCount += severities[domain.SeverityCritical] + severities[domain.SeverityHigh]
+	}
+	serious := domain.SecurityEventFilter{Kinds: alertsOnly, From: &window.Start, Limit: seriousEvents,
+		Severities: []domain.SecuritySeverity{domain.SeverityCritical, domain.SeverityHigh}}
+	if overview.Serious, err = u.store.SecurityEvents(ctx, serious); err != nil {
+		return SecurityOverview{}, err
+	}
+	overview.Latest, err = u.store.SecurityEvents(ctx, domain.SecurityEventFilter{Kinds: alertsOnly, Limit: overviewEvents})
 	return overview, err
+}
+
+func (u *SecurityEventUsecase) Suricata(ctx context.Context, windowName string) (SuricataOverview, error) {
+	now := u.now().UTC()
+	window, err := domain.NewSecurityWindow(windowName, now)
+	if err != nil {
+		return SuricataOverview{}, err
+	}
+	sources, err := u.repo.SecuritySources(ctx)
+	if err != nil {
+		return SuricataOverview{}, err
+	}
+	overview := SuricataOverview{Window: window}
+	var ids []uuid.UUID
+	for _, source := range sources {
+		if source.Type == domain.SecuritySourceSuricata {
+			overview.Sources, ids = append(overview.Sources, source), append(ids, source.ID)
+		}
+	}
+	if overview.Timelines, err = u.timelines(ctx, window, overview.Sources); err != nil {
+		return SuricataOverview{}, err
+	}
+	if overview.Summary, err = u.suricata(ctx, window, overview.Sources, overview.Timelines, now); err != nil {
+		return SuricataOverview{}, err
+	}
+	if overview.Intake, err = u.store.SecurityIntakeCounts(ctx, window.Start, window.End); err != nil {
+		return SuricataOverview{}, err
+	}
+	if overview.Records, err = u.store.CountTrafficRecords(ctx, ids, window.Start, window.End); err != nil {
+		return SuricataOverview{}, err
+	}
+	overview.Latest, err = u.store.SecurityEvents(ctx, domain.SecurityEventFilter{SourceType: domain.SecuritySourceSuricata, Kinds: alertsOnly, Limit: suricataEvents})
+	return overview, err
+}
+
+// suricata sums up the enabled Suricata sources, nil without one.
+func (u *SecurityEventUsecase) suricata(ctx context.Context, window domain.SecurityWindow, sources []domain.SecuritySource, timelines []domain.SecurityTimeline, now time.Time) (*domain.SuricataSummary, error) {
+	var known []uuid.UUID
+	enabled := false
+	for _, source := range sources {
+		if source.Type != domain.SecuritySourceSuricata || !source.Enabled {
+			continue
+		}
+		enabled = true
+		if source.EventsKnown() {
+			known = append(known, source.ID)
+		}
+	}
+	if !enabled {
+		return nil, nil
+	}
+	summary := &domain.SuricataSummary{}
+	if len(known) == 0 {
+		return summary, nil
+	}
+	alerts := &domain.SuricataAlertCounts{Severities: map[domain.SecuritySeverity]int{}}
+	for _, timeline := range timelines {
+		if !slices.Contains(known, timeline.SourceID) {
+			continue
+		}
+		alerts.Total += timeline.Total
+		for severity, count := range timeline.Severities() {
+			alerts.Severities[severity] += count
+		}
+	}
+	recent := now.Add(-domain.RecentSecurityWindow)
+	for _, id := range known {
+		count, err := u.store.CountSecurityEvents(ctx, domain.SecurityEventFilter{SourceID: &id, Kinds: alertsOnly, From: &recent})
+		if err != nil {
+			return nil, err
+		}
+		alerts.Recent += count
+	}
+	var err error
+	if summary.Signatures, alerts.Signatures, err = u.store.TopSignatures(ctx, known, window.Start, window.End, domain.MaxSecurityRankedItems); err != nil {
+		return nil, err
+	}
+	for _, ranking := range []struct {
+		field    ports.RankedField
+		items    *[]domain.RankedItem
+		distinct *int
+	}{
+		{ports.RankedCategory, &summary.Categories, &alerts.Categories},
+		{ports.RankedAddress, &summary.Addresses, &alerts.Addresses},
+		{ports.RankedProtocol, &summary.Protocols, &alerts.Protocols},
+	} {
+		if *ranking.items, *ranking.distinct, err = u.store.TopEventValues(ctx, ranking.field, known, window.Start, window.End, domain.MaxSecurityRankedItems); err != nil {
+			return nil, err
+		}
+	}
+	if summary.LastAlertAt, err = u.store.LastAlertAt(ctx, known); err != nil {
+		return nil, err
+	}
+	summary.Alerts = alerts
+	return summary, nil
 }
 
 func (u *SecurityEventUsecase) CrowdSec(ctx context.Context, windowName string) (CrowdSecOverview, error) {
@@ -145,7 +281,7 @@ func (u *SecurityEventUsecase) crowdSec(ctx context.Context, window domain.Secur
 		if alerts.Addresses, err = u.store.CountEventAddresses(ctx, alertSources, window.Start, window.End); err != nil {
 			return nil, err
 		}
-		if summary.Scenarios, err = u.store.TopEventTitles(ctx, alertSources, window.Start, window.End, domain.MaxSecurityRankedItems); err != nil {
+		if summary.Scenarios, _, err = u.store.TopEventValues(ctx, ports.RankedTitle, alertSources, window.Start, window.End, domain.MaxSecurityRankedItems); err != nil {
 			return nil, err
 		}
 		summary.Alerts = &alerts

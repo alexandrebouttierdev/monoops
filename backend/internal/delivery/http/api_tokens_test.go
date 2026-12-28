@@ -162,6 +162,7 @@ func TestTokenScopeFor(t *testing.T) {
 		"/api/v1/system/units/ssh.service/": "services:read",
 		"/api/v1/backups/runs/x":            "backups:read",
 		"/api/v1/security/events/x":         "security:read",
+		"/api/v1/security/suricata":         "security:read",
 		"/api/v1/security/policy":           "",
 		"/api/v1/security/retention":        "",
 		"/api/v1/security":                  "",

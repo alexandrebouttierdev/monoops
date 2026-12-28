@@ -101,7 +101,8 @@ Aucune valeur inventée : une donnée absente s'affiche comme indisponible, un m
 ### 🚨 Événements de sécurité
 
 - *Optionnel* : alertes et décisions de [CrowdSec](https://www.crowdsec.net/), lues par sa LAPI, sur la machine ou ailleurs. Lecture seule : MonoOps ne bannit et ne débannit rien.
-- Synthèse, événements filtrables, scénarios fréquents, section du tableau de bord et deux règles d'alerte. Installation : [guide du module Sécurité](docs/SECURITY_MODULE.md). Suricata est prévu.
+- *Optionnel* : alertes de [Suricata](https://suricata.io/), lues dans son fichier EVE JSON ou reçues par syslog d'un pare-feu ou d'une autre machine (TLS, TCP ou UDP). Guide pour OPNsense fourni, **pas encore essayé sur un vrai OPNsense**.
+- Synthèse, événements filtrables, scénarios et signatures fréquents, section du tableau de bord et trois règles d'alerte. Installation : [guide du module Sécurité](docs/SECURITY_MODULE.md).
 
 ### 👥 Comptes et sécurité
 
@@ -184,6 +185,7 @@ L'interface répond sur `http://<adresse de la machine>:8080`, avec `admin` / `a
 | Métriques, volumes, réseau, températures, alertes, notifications | Oui | Oui |
 | Conteneurs, images, réseaux Docker | Oui | Oui |
 | Journal système, tâches planifiées | Oui | Oui |
+| Événements de CrowdSec et de Suricata | Oui | Oui ; fichier EVE protégé : une ligne dans `.env` ([guide](docs/SECURITY_MODULE.md#22-par-le-fichier-eve)) |
 | Services systemd (lecture) | Oui | Avec `compose.systemd.yaml`, ci-dessous |
 | Démarrer, arrêter, redémarrer un conteneur | Deux réglages | Deux réglages, ci-dessous |
 | Mise à jour de MonoOps | Depuis l'interface | Version annoncée dans l'interface, commande à lancer |
@@ -637,6 +639,8 @@ La configuration est lue dans `manager.yaml` ([deployments/config/manager.yaml](
 | `MONOOPS_SELF_UPDATE_ENABLED` | Installation de la dernière release depuis l'interface (défaut `true`) ; exige `polkitd` |
 | `MONOOPS_SYSTEM_PREFERENCES_ENABLED` | Autorise le changement du nom de la machine, du fuseau horaire et de la langue (défaut `false`) ; exige aussi la règle polkit |
 | `MONOOPS_DOCKER_ACTIONS_ENABLED` | Autorise Démarrer / Arrêter / Redémarrer un conteneur (défaut `false`) ; exige aussi `MONOOPS_DOCKER_PROXY_CONTAINER_ACTIONS=true` dans l'unité du proxy |
+| `MONOOPS_SECURITY_EVE_DIRECTORIES` | Dossiers de la machine où une source Suricata peut lire un fichier EVE, séparés par des espaces (défaut `/var/log/suricata`) |
+| `MONOOPS_SECURITY_SYSLOG_ENABLED` | Permet à une source Suricata d'ouvrir un port syslog (défaut `false`) ; aucun port n'est ouvert sans source configurée |
 | `MONOOPS_SYSTEMD_MANAGEABLE_UNITS` | Unités que les opérateurs peuvent démarrer, arrêter, redémarrer ou recharger, séparées par des espaces (défaut : aucune ; 200 au plus). Préférer la clé `systemd_manageable_units` de `manager.yaml`, que lit aussi `monoops polkit-rule` |
 
 </details>
@@ -714,7 +718,7 @@ sudo systemctl start monoops
 
 ### Limites connues
 
-- Une seule machine supervisée : celle du Manager. Pas d'agent distant. Seuls les événements de sécurité peuvent venir d'un CrowdSec installé ailleurs.
+- Une seule machine supervisée : celle du Manager. Pas d'agent distant. Seuls les événements de sécurité peuvent venir d'un CrowdSec ou d'un Suricata installé ailleurs.
 - Historiques limités à 2 000 points par requête ; l'interface choisit le pas selon la période.
 - Les mesures brutes ne sont gardées que 24 h ; au-delà, l'historique a une résolution de 5 minutes.
 - SQLite n'accepte qu'un écrivain à la fois : le Manager sérialise ses accès sur une connexion unique, ce qui convient à une seule machine.
@@ -813,7 +817,7 @@ Les machines installées refusent une release non signée : le workflow signe `S
 |---|---|
 | [Spécification produit](docs/PRODUCT_SPEC.md) | Périmètre, décisions, état |
 | [Modules d'administration](docs/SPEC_ADMINISTRATION.md) | Comptes, journaux, services, alertes, sauvegardes, vulnérabilités, décisions |
-| [Module Sécurité](docs/SECURITY_MODULE.md) | Connecter CrowdSec, lire les nombres, dépannage, compatibilité |
+| [Module Sécurité](docs/SECURITY_MODULE.md) | Connecter CrowdSec et Suricata, OPNsense, lire les nombres, dépannage, compatibilité |
 | [Architecture](docs/ARCHITECTURE.md) | Couches, collecte, planification |
 | [Contrats API](docs/API_CONTRACTS.md) | Routes, DTO, codes d'erreur exacts |
 | [Modèle de données](docs/DATA_MODEL.md) | Tables SQLite, migrations |

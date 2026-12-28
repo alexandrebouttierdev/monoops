@@ -4,7 +4,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getSecurityOverview } from '../../lib/api/securityModule'
 import type { Role } from '../../lib/api/auth'
 import { renderRoute } from '../../test/renderRoute'
-import { securityOverview, securitySource } from '../../test/security'
+import {
+  securityBar,
+  securityOverview,
+  securitySource,
+  suricataEvent,
+  suricataSummary,
+  syslogSource,
+} from '../../test/security'
 import { SecurityPage } from './SecurityPage'
 
 vi.mock('../../lib/api/securityModule', () => ({ getSecurityOverview: vi.fn() }))
@@ -37,6 +44,35 @@ describe('SecurityPage', () => {
     expect(screen.getByText('dont 4 depuis une heure')).toBeInTheDocument()
     // One tool only: nothing can be counted twice.
     expect(screen.queryByText(/Deux outils/)).not.toBeInTheDocument()
+  })
+
+  it('puts the serious events and both tools forward', async () => {
+    const [crowdSec] = securityOverview().timelines
+    vi.mocked(getSecurityOverview).mockResolvedValue(
+      securityOverview({
+        sources: [securitySource(), syslogSource()],
+        suricata: suricataSummary,
+        timelines: [
+          { sourceId: 'fw', total: 375, bars: [securityBar({ critical: 1, high: 5, low: 369 })] },
+          crowdSec,
+        ],
+        seriousEvents: { count: 6, events: [suricataEvent()] },
+      }),
+    )
+    show()
+    expect(await screen.findByText('6 événements graves sur 24 h')).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: '412 événements' })).toHaveTextContent(
+      'pas des attaques distinctes',
+    )
+    const serious = screen.getByRole('region', { name: 'Derniers événements graves' })
+    expect(within(serious).getByRole('link', { name: /log4j/ })).toHaveTextContent('192.0.2.10:443')
+    expect(within(serious).getByRole('link', { name: 'Voir les 6' })).toHaveAttribute(
+      'href',
+      '/security/events?severity=severe&period=24h',
+    )
+    const suricata = screen.getByRole('region', { name: 'Suricata' })
+    expect(within(suricata).getByRole('img', { name: /^Critique 1, Élevée 5/ })).toBeVisible()
+    expect(screen.getByRole('region', { name: 'CrowdSec' })).toBeInTheDocument()
   })
 
   it('reads another period without dropping the one on screen', async () => {

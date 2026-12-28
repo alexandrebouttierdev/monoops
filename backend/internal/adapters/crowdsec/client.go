@@ -69,7 +69,7 @@ type session struct {
 	client *http.Client
 	base   string
 	https  bool
-	access domain.CrowdSecAccess
+	access domain.SourceAccess
 	login  string
 	secret string
 	now    func() time.Time

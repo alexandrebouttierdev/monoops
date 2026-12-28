@@ -19,6 +19,10 @@ export function useSecuritySources() {
     state: loadState(query),
     data: query.data,
     sources,
-    hasCrowdSec: sources.some((source) => source.type === 'crowdsec'),
+    /** The tools with at least one source, enabled or not. */
+    tools: {
+      crowdsec: sources.some((source) => source.type === 'crowdsec'),
+      suricata: sources.some((source) => source.type === 'suricata'),
+    },
   }
 }

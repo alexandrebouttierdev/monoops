@@ -38,6 +38,7 @@ var tokenScopes = []struct {
 	// Not "/api/v1/security", which would open the security policy.
 	{"/api/v1/security/overview", domain.ScopeSecurityRead},
 	{"/api/v1/security/crowdsec", domain.ScopeSecurityRead},
+	{"/api/v1/security/suricata", domain.ScopeSecurityRead},
 	{"/api/v1/security/events", domain.ScopeSecurityRead},
 	{"/api/v1/security/decisions", domain.ScopeSecurityRead},
 	{"/api/v1/security/sources", domain.ScopeSecurityRead},

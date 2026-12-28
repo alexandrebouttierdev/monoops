@@ -20,12 +20,28 @@ import (
 // reported, and the sources themselves. It is not the security policy of
 // MonoOps, served by security.go.
 
+// sourceSettingsDTO holds the settings of every type of source, in answers
+// and in requests; the ones a source does not use are empty.
 type sourceSettingsDTO struct {
-	URL             string `json:"url"`
-	MachineID       string `json:"machineId"`
-	CACertificate   string `json:"caCertificate"`
-	AllowPlainHTTP  bool   `json:"allowPlainHttp"`
-	IntervalSeconds int    `json:"intervalSeconds"`
+	URL             string   `json:"url"`
+	MachineID       string   `json:"machineId"`
+	CACertificate   string   `json:"caCertificate"`
+	AllowPlainHTTP  bool     `json:"allowPlainHttp"`
+	IntervalSeconds int      `json:"intervalSeconds"`
+	Path            string   `json:"path"`
+	Protocol        string   `json:"protocol"`
+	Port            int      `json:"port"`
+	Senders         []string `json:"senders"`
+	Certificate     string   `json:"certificate"`
+	EventTypes      []string `json:"eventTypes"`
+}
+
+// sensorDTO is the last report of Suricata on itself.
+type sensorDTO struct {
+	ReportedAt    time.Time `json:"reportedAt"`
+	UptimeSeconds int64     `json:"uptimeSeconds"`
+	Packets       int64     `json:"packets"`
+	Dropped       int64     `json:"dropped"`
 }
 
 type securitySourceDTO struct {
@@ -35,30 +51,35 @@ type securitySourceDTO struct {
 	Enabled bool   `json:"enabled"`
 	Status  string `json:"status"`
 	Access  string `json:"access"`
+	// Protocol is null for a source that opens no port.
+	Protocol *string `json:"protocol"`
+	// EventTypes are the network records a Suricata source keeps besides its
+	// alerts.
+	EventTypes []string `json:"eventTypes"`
 	// Settings is null for who cannot manage the sources: the address of a
 	// source and its login are not for everyone. The secret is never served.
 	Settings           *sourceSettingsDTO `json:"settings"`
 	LastSuccessAt      *time.Time         `json:"lastSuccessAt"`
+	LastReceivedAt     *time.Time         `json:"lastReceivedAt"`
 	FailingSince       *time.Time         `json:"failingSince"`
 	LastError          *string            `json:"lastError"`
 	LastErrorStatus    *int               `json:"lastErrorStatus"`
 	DecisionsTruncated bool               `json:"decisionsTruncated"`
+	Sensor             *sensorDTO         `json:"sensor"`
+	// CertificateExpiresAt is null for a source without certificate.
+	CertificateExpiresAt *time.Time `json:"certificateExpiresAt"`
 }
 
 type securitySourceRequest struct {
-	Name     string `json:"name"`
-	Type     string `json:"type"`
-	Enabled  *bool  `json:"enabled"`
-	Access   string `json:"access"`
-	Settings struct {
-		URL             string `json:"url"`
-		MachineID       string `json:"machineId"`
-		CACertificate   string `json:"caCertificate"`
-		AllowPlainHTTP  bool   `json:"allowPlainHttp"`
-		IntervalSeconds int    `json:"intervalSeconds"`
-	} `json:"settings"`
+	Name     string            `json:"name"`
+	Type     string            `json:"type"`
+	Enabled  *bool             `json:"enabled"`
+	Access   string            `json:"access"`
+	Settings sourceSettingsDTO `json:"settings"`
 	// Secret: absent or null keeps the stored one.
 	Secret *string `json:"secret"`
+	// CertificateName asks for a new certificate and its key.
+	CertificateName string `json:"certificateName"`
 }
 
 type securityWindowDTO struct {
@@ -102,23 +123,70 @@ type crowdSecSummaryDTO struct {
 	Scenarios []rankedItemDTO       `json:"scenarios"`
 }
 
+// suricataAlertsDTO counts alerts, and the distinct values they hold.
+type suricataAlertsDTO struct {
+	Total      int            `json:"total"`
+	Recent     int            `json:"recent"`
+	Severities map[string]int `json:"severities"`
+	Signatures int            `json:"signatures"`
+	Categories int            `json:"categories"`
+	Addresses  int            `json:"addresses"`
+	Protocols  int            `json:"protocols"`
+}
+
+type rankedSignatureDTO struct {
+	Name     string    `json:"name"`
+	Category *string   `json:"category"`
+	Severity string    `json:"severity"`
+	LastAt   time.Time `json:"lastAt"`
+	Count    int       `json:"count"`
+}
+
+// suricataSummaryDTO: alerts is null when they are not known, which is not
+// zero.
+type suricataSummaryDTO struct {
+	Alerts      *suricataAlertsDTO   `json:"alerts"`
+	Signatures  []rankedSignatureDTO `json:"signatures"`
+	Categories  []rankedItemDTO      `json:"categories"`
+	Addresses   []rankedItemDTO      `json:"addresses"`
+	Protocols   []rankedItemDTO      `json:"protocols"`
+	LastAlertAt *time.Time           `json:"lastAlertAt"`
+}
+
+type intakeDTO struct {
+	SourceID   string `json:"sourceId"`
+	Received   int    `json:"received"`
+	Unreadable int    `json:"unreadable"`
+	Dropped    int    `json:"dropped"`
+	Refused    int    `json:"refused"`
+}
+
 type securityEventDTO struct {
-	ID         string     `json:"id"`
-	SourceID   string     `json:"sourceId"`
-	SourceName string     `json:"sourceName"`
-	SourceType string     `json:"sourceType"`
-	Severity   string     `json:"severity"`
-	Title      string     `json:"title"`
-	Message    *string    `json:"message"`
-	Scope      *string    `json:"scope"`
-	Address    *string    `json:"address"`
-	Country    *string    `json:"country"`
-	ASName     *string    `json:"asName"`
-	Action     *string    `json:"action"`
-	EventCount *int       `json:"eventCount"`
-	OccurredAt time.Time  `json:"occurredAt"`
-	StartedAt  *time.Time `json:"startedAt"`
-	ReceivedAt time.Time  `json:"receivedAt"`
+	ID            string     `json:"id"`
+	SourceID      string     `json:"sourceId"`
+	SourceName    string     `json:"sourceName"`
+	SourceType    string     `json:"sourceType"`
+	Kind          string     `json:"kind"`
+	Severity      string     `json:"severity"`
+	Title         string     `json:"title"`
+	Message       *string    `json:"message"`
+	Category      *string    `json:"category"`
+	SignatureID   *int64     `json:"signatureId"`
+	ToolSeverity  *int       `json:"toolSeverity"`
+	Scope         *string    `json:"scope"`
+	Address       *string    `json:"address"`
+	Port          *int       `json:"port"`
+	TargetAddress *string    `json:"targetAddress"`
+	TargetPort    *int       `json:"targetPort"`
+	Protocol      *string    `json:"protocol"`
+	AppProtocol   *string    `json:"appProtocol"`
+	Country       *string    `json:"country"`
+	ASName        *string    `json:"asName"`
+	Action        *string    `json:"action"`
+	EventCount    *int       `json:"eventCount"`
+	OccurredAt    time.Time  `json:"occurredAt"`
+	StartedAt     *time.Time `json:"startedAt"`
+	ReceivedAt    time.Time  `json:"receivedAt"`
 }
 
 // securityEventDetailDTO: raw is null for who may not read it.
@@ -158,6 +226,10 @@ type sourceTestDTO struct {
 	Steps     []sourceTestStepDTO `json:"steps"`
 	Alerts    *int                `json:"alerts"`
 	Decisions *int                `json:"decisions"`
+	Lines     *int                `json:"lines"`
+
+	CertificateExpiresAt *time.Time `json:"certificateExpiresAt"`
+	LastReceivedAt       *time.Time `json:"lastReceivedAt"`
 }
 
 func optionalStatus(status int) *int {
@@ -170,14 +242,24 @@ func optionalStatus(status int) *int {
 func toSecuritySourceDTO(source domain.SecuritySource, withSettings bool) securitySourceDTO {
 	dto := securitySourceDTO{
 		ID: source.ID.String(), Name: source.Name, Type: string(source.Type), Enabled: source.Enabled, Status: string(source.Status()),
-		Access: string(source.Settings.Access), LastSuccessAt: source.LastSuccessAt, FailingSince: source.FailingSince,
+		Access: string(source.Settings.Access), Protocol: optional(string(source.Settings.Protocol)),
+		LastSuccessAt: source.LastSuccessAt, LastReceivedAt: source.LastReceivedAt, FailingSince: source.FailingSince,
 		LastError: optional(string(source.LastError)), LastErrorStatus: optionalStatus(source.LastErrorStatus),
-		DecisionsTruncated: source.DecisionsTruncated,
+		DecisionsTruncated: source.DecisionsTruncated, CertificateExpiresAt: source.CertificateExpiresAt(),
+		EventTypes: make([]string, 0, len(source.Settings.EventTypes)),
+	}
+	for _, kind := range source.Settings.EventTypes {
+		dto.EventTypes = append(dto.EventTypes, string(kind))
+	}
+	if s := source.Sensor; s != nil {
+		dto.Sensor = &sensorDTO{ReportedAt: s.ReportedAt, UptimeSeconds: s.UptimeSeconds, Packets: s.Packets, Dropped: s.Dropped}
 	}
 	if withSettings {
 		s := source.Settings
 		dto.Settings = &sourceSettingsDTO{
 			URL: s.URL, MachineID: s.MachineID, CACertificate: s.CACertificate, AllowPlainHTTP: s.AllowPlainHTTP, IntervalSeconds: s.IntervalSeconds,
+			Path: s.Path, Protocol: string(s.Protocol), Port: s.Port, Senders: append([]string{}, s.Senders...), Certificate: s.Certificate,
+			EventTypes: dto.EventTypes,
 		}
 	}
 	return dto
@@ -200,11 +282,7 @@ func toSecurityTimelineDTOs(timelines []domain.SecurityTimeline) []securityTimel
 	for _, timeline := range timelines {
 		dto := securityTimelineDTO{SourceID: timeline.SourceID.String(), Total: timeline.Total, Bars: make([]map[string]int, 0, len(timeline.Bars))}
 		for _, bar := range timeline.Bars {
-			counts := map[string]int{}
-			for _, severity := range domain.SecuritySeverities {
-				counts[string(severity)] = bar[severity]
-			}
-			dto.Bars = append(dto.Bars, counts)
+			dto.Bars = append(dto.Bars, toSeverityCounts(bar))
 		}
 		response = append(response, dto)
 	}
@@ -215,24 +293,61 @@ func toCrowdSecSummaryDTO(summary *domain.CrowdSecSummary) *crowdSecSummaryDTO {
 	if summary == nil {
 		return nil
 	}
-	dto := &crowdSecSummaryDTO{Scenarios: make([]rankedItemDTO, 0, len(summary.Scenarios))}
+	dto := &crowdSecSummaryDTO{}
 	if summary.Alerts != nil {
 		dto.Alerts = &crowdSecAlertsDTO{Total: summary.Alerts.Total, Recent: summary.Alerts.Recent, Addresses: summary.Alerts.Addresses}
 	}
 	if d := summary.Decisions; d != nil {
 		dto.Decisions = &crowdSecDecisionsDTO{Active: d.Active, Addresses: d.Addresses, OtherTargets: d.OtherTargets, Expired: d.Expired, Lifted: d.Lifted, Truncated: d.Truncated}
 	}
-	for _, item := range summary.Scenarios {
-		dto.Scenarios = append(dto.Scenarios, rankedItemDTO{Name: item.Name, Count: item.Count})
+	dto.Scenarios = toRankedItemDTOs(summary.Scenarios)
+	return dto
+}
+
+func toRankedItemDTOs(items []domain.RankedItem) []rankedItemDTO {
+	response := make([]rankedItemDTO, 0, len(items))
+	for _, item := range items {
+		response = append(response, rankedItemDTO{Name: item.Name, Count: item.Count})
+	}
+	return response
+}
+
+func toSuricataSummaryDTO(summary *domain.SuricataSummary) *suricataSummaryDTO {
+	if summary == nil {
+		return nil
+	}
+	dto := &suricataSummaryDTO{
+		Signatures: make([]rankedSignatureDTO, 0, len(summary.Signatures)), Categories: toRankedItemDTOs(summary.Categories),
+		Addresses: toRankedItemDTOs(summary.Addresses), Protocols: toRankedItemDTOs(summary.Protocols), LastAlertAt: summary.LastAlertAt,
+	}
+	for _, s := range summary.Signatures {
+		dto.Signatures = append(dto.Signatures, rankedSignatureDTO{Name: s.Name, Category: optional(s.Category), Severity: string(s.Severity), LastAt: s.LastAt, Count: s.Count})
+	}
+	if a := summary.Alerts; a != nil {
+		dto.Alerts = &suricataAlertsDTO{
+			Total: a.Total, Recent: a.Recent, Severities: toSeverityCounts(a.Severities),
+			Signatures: a.Signatures, Categories: a.Categories, Addresses: a.Addresses, Protocols: a.Protocols,
+		}
 	}
 	return dto
+}
+
+func toSeverityCounts(counts map[domain.SecuritySeverity]int) map[string]int {
+	response := map[string]int{}
+	for _, severity := range domain.SecuritySeverities {
+		response[string(severity)] = counts[severity]
+	}
+	return response
 }
 
 func toSecurityEventDTO(event domain.SecurityEvent) securityEventDTO {
 	return securityEventDTO{
 		ID: event.ID.String(), SourceID: event.SourceID.String(), SourceName: event.SourceName, SourceType: string(event.SourceType),
-		Severity: string(event.Severity), Title: event.Title, Message: optional(event.Message), Scope: optional(event.Scope),
-		Address: optional(event.Address), Country: optional(event.Country), ASName: optional(event.ASName), Action: optional(event.Action),
+		Kind: string(event.Kind), Severity: string(event.Severity), Title: event.Title, Message: optional(event.Message),
+		Category: optional(event.Category), SignatureID: event.SignatureID, ToolSeverity: event.ToolSeverity,
+		Scope: optional(event.Scope), Address: optional(event.Address), Port: event.Port,
+		TargetAddress: optional(event.TargetAddress), TargetPort: event.TargetPort,
+		Protocol: optional(event.Protocol), AppProtocol: optional(event.AppProtocol), Country: optional(event.Country), ASName: optional(event.ASName), Action: optional(event.Action),
 		EventCount: event.EventCount, OccurredAt: event.OccurredAt, StartedAt: event.StartedAt, ReceivedAt: event.ReceivedAt,
 	}
 }
@@ -246,7 +361,10 @@ func toSecurityEventDTOs(events []domain.SecurityEvent) []securityEventDTO {
 }
 
 func toSourceTestDTO(test domain.SourceTest) sourceTestDTO {
-	dto := sourceTestDTO{OK: test.OK(), Steps: make([]sourceTestStepDTO, 0, len(test.Steps)), Alerts: test.Alerts, Decisions: test.Decisions}
+	dto := sourceTestDTO{
+		OK: test.OK(), Steps: make([]sourceTestStepDTO, 0, len(test.Steps)), Alerts: test.Alerts, Decisions: test.Decisions,
+		Lines: test.Lines, CertificateExpiresAt: test.CertificateExpiresAt, LastReceivedAt: test.LastReceivedAt,
+	}
 	for _, step := range test.Steps {
 		item := sourceTestStepDTO{Name: string(step.Name), Status: string(step.Status)}
 		if step.Error != nil {
@@ -312,7 +430,37 @@ func securityOverviewHandler(events *usecase.SecurityEventUsecase) http.HandlerF
 		writeJSON(w, http.StatusOK, map[string]any{
 			"window": toSecurityWindowDTO(overview.Window), "sources": toSecuritySourceDTOs(overview.Sources, false),
 			"timelines": toSecurityTimelineDTOs(overview.Timelines), "crowdsec": toCrowdSecSummaryDTO(overview.CrowdSec),
-			"latestEvents": toSecurityEventDTOs(overview.Latest),
+			"suricata": toSuricataSummaryDTO(overview.Suricata), "latestEvents": toSecurityEventDTOs(overview.Latest),
+			"seriousEvents": map[string]any{"count": overview.SeriousCount, "events": toSecurityEventDTOs(overview.Serious)},
+		})
+	}
+}
+
+func suricataHandler(events *usecase.SecurityEventUsecase) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		query, ok := singleValues(r, "window")
+		if !ok {
+			writeSecurityError(w, r, domain.ErrInvalidSecurityWindow)
+			return
+		}
+		overview, err := events.Suricata(r.Context(), query.Get("window"))
+		if err != nil {
+			writeSecurityError(w, r, err)
+			return
+		}
+		intake := make([]intakeDTO, 0, len(overview.Sources))
+		for _, source := range overview.Sources {
+			c := overview.Intake[source.ID]
+			intake = append(intake, intakeDTO{SourceID: source.ID.String(), Received: c.Received, Unreadable: c.Unreadable, Dropped: c.Dropped, Refused: c.Refused})
+		}
+		records := map[string]int{}
+		for kind, count := range overview.Records {
+			records[string(kind)] = count
+		}
+		writeJSON(w, http.StatusOK, map[string]any{
+			"window": toSecurityWindowDTO(overview.Window), "sources": toSecuritySourceDTOs(overview.Sources, false),
+			"timelines": toSecurityTimelineDTOs(overview.Timelines), "summary": toSuricataSummaryDTO(overview.Summary),
+			"latestEvents": toSecurityEventDTOs(overview.Latest), "intake": intake, "records": records,
 		})
 	}
 }
@@ -359,7 +507,7 @@ func commonSecurityFilter(query url.Values) (sourceID *uuid.UUID, cursor *domain
 }
 
 func securityEventFilterFromQuery(r *http.Request) (domain.SecurityEventFilter, bool) {
-	query, ok := singleValues(r, "sourceId", "sourceType", "severity", "search", "address", "from", "to", "cursor", "limit")
+	query, ok := singleValues(r, "sourceId", "sourceType", "kind", "severity", "search", "address", "from", "to", "cursor", "limit")
 	if !ok {
 		return domain.SecurityEventFilter{}, false
 	}
@@ -372,6 +520,11 @@ func securityEventFilterFromQuery(r *http.Request) (domain.SecurityEventFilter, 
 	if value := query.Get("severity"); value != "" {
 		for severity := range strings.SplitSeq(value, ",") {
 			filter.Severities = append(filter.Severities, domain.SecuritySeverity(severity))
+		}
+	}
+	if value := query.Get("kind"); value != "" {
+		for kind := range strings.SplitSeq(value, ",") {
+			filter.Kinds = append(filter.Kinds, domain.SecurityEventKind(kind))
 		}
 	}
 	for name, destination := range map[string]**time.Time{"from": &filter.From, "to": &filter.To} {
@@ -463,9 +616,15 @@ func listSecuritySourcesHandler(sources *usecase.SecuritySourceUsecase) http.Han
 			writeSecurityError(w, r, err)
 			return
 		}
+		// The directories of the machine are for who can choose a file there.
+		manages, directories := sessionCan(r, domain.PermManageSecurity), []string{}
+		if manages {
+			directories = append(directories, sources.EVEDirectories()...)
+		}
 		writeJSON(w, http.StatusOK, map[string]any{
-			"sources":          toSecuritySourceDTOs(list, sessionCan(r, domain.PermManageSecurity)),
-			"secretsAvailable": sources.SecretsAvailable(), "retentionDays": days, "maxEvents": domain.MaxSecurityEvents,
+			"sources": toSecuritySourceDTOs(list, manages), "secretsAvailable": sources.SecretsAvailable(),
+			"retentionDays": days, "maxEvents": domain.MaxSecurityEvents, "maxRecords": domain.MaxSecurityRecords,
+			"eveDirectories": directories, "syslogEnabled": sources.SyslogEnabled(),
 		})
 	}
 }
@@ -479,13 +638,19 @@ func decodeSecuritySource(w http.ResponseWriter, r *http.Request) (usecase.Secur
 		return usecase.SecuritySourceInput{}, false
 	}
 	s := request.Settings
-	return usecase.SecuritySourceInput{
+	input := usecase.SecuritySourceInput{
 		Name: request.Name, Type: domain.SecuritySourceType(request.Type), Enabled: *request.Enabled, Secret: request.Secret,
+		CertificateName: request.CertificateName,
 		Settings: domain.SecuritySourceSettings{
-			URL: s.URL, Access: domain.CrowdSecAccess(request.Access), MachineID: s.MachineID, CACertificate: s.CACertificate,
+			URL: s.URL, Access: domain.SourceAccess(request.Access), MachineID: s.MachineID, CACertificate: s.CACertificate,
 			AllowPlainHTTP: s.AllowPlainHTTP, IntervalSeconds: s.IntervalSeconds,
+			Path: s.Path, Protocol: domain.SyslogProtocol(s.Protocol), Port: s.Port, Senders: s.Senders, Certificate: s.Certificate,
 		},
-	}, true
+	}
+	for _, kind := range s.EventTypes {
+		input.Settings.EventTypes = append(input.Settings.EventTypes, domain.SecurityEventKind(kind))
+	}
+	return input, true
 }
 
 // securityActor returns the user of the request; false means a response was
@@ -626,7 +791,7 @@ func writeSecurityError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, domain.ErrPlainHTTPNotConfirmed):
 		writeError(w, r, http.StatusBadRequest, "PLAIN_HTTP_NOT_CONFIRMED", "Plain HTTP outside this machine must be confirmed.")
 	case errors.Is(err, domain.ErrSourceSecretRequired):
-		writeError(w, r, http.StatusBadRequest, "SOURCE_SECRET_REQUIRED", "The secret is required for a new source, address, access, login or authority.")
+		writeError(w, r, http.StatusBadRequest, "SOURCE_SECRET_REQUIRED", "The secret is required for a new source, address, access, login, authority or certificate.")
 	case errors.Is(err, domain.ErrSecuritySourceNotFound):
 		writeError(w, r, http.StatusNotFound, "NOT_FOUND", "The security source does not exist.")
 	case errors.Is(err, domain.ErrSecurityEventNotFound):
@@ -634,7 +799,9 @@ func writeSecurityError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, domain.ErrTooManySecuritySources):
 		writeError(w, r, http.StatusConflict, "TOO_MANY_SOURCES", "At most 20 security sources.")
 	case errors.Is(err, domain.ErrSecuritySourceExists):
-		writeError(w, r, http.StatusConflict, "SOURCE_EXISTS", "Another security source reads the same address.")
+		writeError(w, r, http.StatusConflict, "SOURCE_EXISTS", "Another security source reads the same address, file or port.")
+	case errors.Is(err, domain.ErrSyslogDisabled):
+		writeError(w, r, http.StatusConflict, "SYSLOG_DISABLED", "security_syslog_enabled is false in manager.yaml.")
 	case errors.Is(err, domain.ErrSourceTestRunning):
 		writeError(w, r, http.StatusConflict, "SOURCE_TEST_RUNNING", "A test of a security source is already running.")
 	case errors.Is(err, domain.ErrSecretsUnavailable):

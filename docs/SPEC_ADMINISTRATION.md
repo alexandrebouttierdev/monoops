@@ -98,7 +98,7 @@ Uniquement les comptes de MonoOps (règle 2).
 
 « Son profil » : mot de passe, facteurs 2FA, ses sessions, ses jetons.
 
-Sources de sécurité (SECURITY_MODULE.md § 3) : consultation pour tous, JSON d'origine d'un événement pour `operator` et `admin`, adresses et gestion des sources pour `admin`.
+Sources de sécurité (SECURITY_MODULE.md § 4) : consultation pour tous, JSON d'origine d'un événement pour `operator` et `admin`, adresses et gestion des sources pour `admin`.
 
 ### 3.3 Second facteur
 
@@ -173,8 +173,8 @@ Moteur intégré au Manager (règle 5), évalué sur les données qu'il collecte
 | Unité systemd en échec | unité ou motif | `watchtower.service` en `failed` |
 | Collecteur indisponible | système ou Docker, durée | Docker `unavailable` depuis 2 min |
 | Sauvegarde | dernier succès plus ancien que N heures, ou échec | aucune sauvegarde réussie depuis 26 h |
-| Source de sécurité injoignable (D-16) | source (ou toutes), durée | CrowdSec en erreur depuis 10 min |
-| Événements de sécurité nombreux (D-16) | source (ou toutes), sévérité minimale, texte, nombre, période | 20 événements en 15 min ; fournie désactivée |
+| Source de sécurité injoignable (D-16) | source (ou toutes), durée | Une source (CrowdSec, Suricata) en erreur depuis 10 min |
+| Événements de sécurité nombreux (D-16) | source (ou toutes), sévérité minimale, texte, nombre, période | 20 événements en 15 min, et 1 alerte critique en 5 min ; fournies désactivées |
 
 - Évaluation toutes les 15 s sur les derniers échantillons, sans requête historique lourde. Sévérités `info`, `warning`, `critical`. Règles fournies par défaut (désactivables) : disque > 85 %, mémoire disponible < 10 %, température > seuil du capteur, collecteur indisponible, unité en échec, sauvegarde en retard.
 - Non retenus : PromQL, « SMART reallocated sectors » et expiration de certificats (données non collectées aujourd'hui ; à ajouter avec une collecte dédiée si besoin).
@@ -367,7 +367,7 @@ Aucune décision ouverte à ce jour.
 ### Décisions tranchées
 
 - **[D-15] Mise à jour depuis l'interface** — demandée par le propriétaire le 27 décembre 2026, conception validée par lui le même jour, avec signature des releases : lecture quotidienne de la dernière release et installation par l'unité root dédiée `monoops-update.service` (§ 8 quater). Contrairement aux autres actions privilégiées, les deux réglages sont activés par défaut : les désactiver obligerait chaque utilisateur à modifier `manager.yaml` avant d'en profiter, et l'action ne peut installer que la dernière release signée. Alternatives écartées : somme SHA-256 seule (un dépôt compromis donnerait root sur toutes les machines), Manager autorisé à écrire ses propres fichiers (contraire au § 2), installation automatique sans clic. Conception : `docs/superpowers/specs/2026-12-27-mise-a-jour-integree-design.md`.
-- **[D-16] Événements de sécurité d'autres équipements** — validée par le propriétaire le 27 décembre 2026 avec l'architecture du module Sécurité : MonoOps continue de superviser **une seule machine**, mais lit en plus les événements de sécurité que tient un outil, même installé sur un autre équipement. Ni métrique distante, ni agent MonoOps, ni action sur l'outil. Livré : CrowdSec. Conception : `docs/superpowers/specs/2026-12-27-module-securite-design.md` ; guide : SECURITY_MODULE.md.
+- **[D-16] Événements de sécurité d'autres équipements** — validée par le propriétaire le 27 décembre 2026 avec l'architecture du module Sécurité : MonoOps continue de superviser **une seule machine**, mais lit en plus les événements de sécurité que tient un outil, même installé sur un autre équipement. Ni métrique distante, ni agent MonoOps, ni action sur l'outil. Livré : CrowdSec, et Suricata par fichier EVE ou syslog (port fermé par défaut). Conception : `docs/superpowers/specs/2026-12-27-module-securite-design.md` ; guide : SECURITY_MODULE.md.
 - **[D-18] Port entrant pour syslog** — validée le même jour, **pas encore mise en œuvre** : le récepteur syslog de Suricata sera désactivé par défaut dans `manager.yaml`, puis réglé dans l'interface, avec une liste obligatoire d'expéditeurs autorisés. Aujourd'hui, seul le port de l'interface est ouvert.
 - **[D-19] Collecteur distant** — validée le même jour, **pas encore mise en œuvre** : une route de réception HTTP pour des outils existants (Vector, Fluent Bit), sans programme MonoOps à installer ailleurs.
 - **[D-17] Installation avec Docker** — exigée par le propriétaire le 27 décembre 2026 : natif et Docker au même rang. Livré : supervision, journal, crontabs, services en lecture, conteneurs. Les modules à unité dédiée (§§ 7, 8 ter, 8 quater, maintenance) y sont absents et annoncés comme tels, en attendant des conteneurs compagnons ; le Manager ne tourne en root dans aucun des deux modes (ARCHITECTURE.md § 8.2, SECURITY.md).

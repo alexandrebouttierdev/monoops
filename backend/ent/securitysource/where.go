@@ -80,9 +80,19 @@ func Secret(v string) predicate.SecuritySource {
 	return predicate.SecuritySource(sql.FieldEQ(FieldSecret, v))
 }
 
+// Position applies equality check predicate on the "position" field. It's identical to PositionEQ.
+func Position(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldEQ(FieldPosition, v))
+}
+
 // LastSuccessAt applies equality check predicate on the "last_success_at" field. It's identical to LastSuccessAtEQ.
 func LastSuccessAt(v time.Time) predicate.SecuritySource {
 	return predicate.SecuritySource(sql.FieldEQ(FieldLastSuccessAt, v))
+}
+
+// LastReceivedAt applies equality check predicate on the "last_received_at" field. It's identical to LastReceivedAtEQ.
+func LastReceivedAt(v time.Time) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldEQ(FieldLastReceivedAt, v))
 }
 
 // FailingSince applies equality check predicate on the "failing_since" field. It's identical to FailingSinceEQ.
@@ -103,6 +113,11 @@ func LastErrorStatus(v int) predicate.SecuritySource {
 // DecisionsTruncated applies equality check predicate on the "decisions_truncated" field. It's identical to DecisionsTruncatedEQ.
 func DecisionsTruncated(v bool) predicate.SecuritySource {
 	return predicate.SecuritySource(sql.FieldEQ(FieldDecisionsTruncated, v))
+}
+
+// Sensor applies equality check predicate on the "sensor" field. It's identical to SensorEQ.
+func Sensor(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldEQ(FieldSensor, v))
 }
 
 // CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
@@ -385,6 +400,71 @@ func SecretContainsFold(v string) predicate.SecuritySource {
 	return predicate.SecuritySource(sql.FieldContainsFold(FieldSecret, v))
 }
 
+// PositionEQ applies the EQ predicate on the "position" field.
+func PositionEQ(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldEQ(FieldPosition, v))
+}
+
+// PositionNEQ applies the NEQ predicate on the "position" field.
+func PositionNEQ(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldNEQ(FieldPosition, v))
+}
+
+// PositionIn applies the In predicate on the "position" field.
+func PositionIn(vs ...string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldIn(FieldPosition, vs...))
+}
+
+// PositionNotIn applies the NotIn predicate on the "position" field.
+func PositionNotIn(vs ...string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldNotIn(FieldPosition, vs...))
+}
+
+// PositionGT applies the GT predicate on the "position" field.
+func PositionGT(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldGT(FieldPosition, v))
+}
+
+// PositionGTE applies the GTE predicate on the "position" field.
+func PositionGTE(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldGTE(FieldPosition, v))
+}
+
+// PositionLT applies the LT predicate on the "position" field.
+func PositionLT(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldLT(FieldPosition, v))
+}
+
+// PositionLTE applies the LTE predicate on the "position" field.
+func PositionLTE(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldLTE(FieldPosition, v))
+}
+
+// PositionContains applies the Contains predicate on the "position" field.
+func PositionContains(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldContains(FieldPosition, v))
+}
+
+// PositionHasPrefix applies the HasPrefix predicate on the "position" field.
+func PositionHasPrefix(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldHasPrefix(FieldPosition, v))
+}
+
+// PositionHasSuffix applies the HasSuffix predicate on the "position" field.
+func PositionHasSuffix(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldHasSuffix(FieldPosition, v))
+}
+
+// PositionEqualFold applies the EqualFold predicate on the "position" field.
+func PositionEqualFold(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldEqualFold(FieldPosition, v))
+}
+
+// PositionContainsFold applies the ContainsFold predicate on the "position" field.
+func PositionContainsFold(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldContainsFold(FieldPosition, v))
+}
+
 // LastSuccessAtEQ applies the EQ predicate on the "last_success_at" field.
 func LastSuccessAtEQ(v time.Time) predicate.SecuritySource {
 	return predicate.SecuritySource(sql.FieldEQ(FieldLastSuccessAt, v))
@@ -433,6 +513,56 @@ func LastSuccessAtIsNil() predicate.SecuritySource {
 // LastSuccessAtNotNil applies the NotNil predicate on the "last_success_at" field.
 func LastSuccessAtNotNil() predicate.SecuritySource {
 	return predicate.SecuritySource(sql.FieldNotNull(FieldLastSuccessAt))
+}
+
+// LastReceivedAtEQ applies the EQ predicate on the "last_received_at" field.
+func LastReceivedAtEQ(v time.Time) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldEQ(FieldLastReceivedAt, v))
+}
+
+// LastReceivedAtNEQ applies the NEQ predicate on the "last_received_at" field.
+func LastReceivedAtNEQ(v time.Time) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldNEQ(FieldLastReceivedAt, v))
+}
+
+// LastReceivedAtIn applies the In predicate on the "last_received_at" field.
+func LastReceivedAtIn(vs ...time.Time) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldIn(FieldLastReceivedAt, vs...))
+}
+
+// LastReceivedAtNotIn applies the NotIn predicate on the "last_received_at" field.
+func LastReceivedAtNotIn(vs ...time.Time) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldNotIn(FieldLastReceivedAt, vs...))
+}
+
+// LastReceivedAtGT applies the GT predicate on the "last_received_at" field.
+func LastReceivedAtGT(v time.Time) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldGT(FieldLastReceivedAt, v))
+}
+
+// LastReceivedAtGTE applies the GTE predicate on the "last_received_at" field.
+func LastReceivedAtGTE(v time.Time) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldGTE(FieldLastReceivedAt, v))
+}
+
+// LastReceivedAtLT applies the LT predicate on the "last_received_at" field.
+func LastReceivedAtLT(v time.Time) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldLT(FieldLastReceivedAt, v))
+}
+
+// LastReceivedAtLTE applies the LTE predicate on the "last_received_at" field.
+func LastReceivedAtLTE(v time.Time) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldLTE(FieldLastReceivedAt, v))
+}
+
+// LastReceivedAtIsNil applies the IsNil predicate on the "last_received_at" field.
+func LastReceivedAtIsNil() predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldIsNull(FieldLastReceivedAt))
+}
+
+// LastReceivedAtNotNil applies the NotNil predicate on the "last_received_at" field.
+func LastReceivedAtNotNil() predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldNotNull(FieldLastReceivedAt))
 }
 
 // FailingSinceEQ applies the EQ predicate on the "failing_since" field.
@@ -618,6 +748,71 @@ func DecisionsTruncatedEQ(v bool) predicate.SecuritySource {
 // DecisionsTruncatedNEQ applies the NEQ predicate on the "decisions_truncated" field.
 func DecisionsTruncatedNEQ(v bool) predicate.SecuritySource {
 	return predicate.SecuritySource(sql.FieldNEQ(FieldDecisionsTruncated, v))
+}
+
+// SensorEQ applies the EQ predicate on the "sensor" field.
+func SensorEQ(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldEQ(FieldSensor, v))
+}
+
+// SensorNEQ applies the NEQ predicate on the "sensor" field.
+func SensorNEQ(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldNEQ(FieldSensor, v))
+}
+
+// SensorIn applies the In predicate on the "sensor" field.
+func SensorIn(vs ...string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldIn(FieldSensor, vs...))
+}
+
+// SensorNotIn applies the NotIn predicate on the "sensor" field.
+func SensorNotIn(vs ...string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldNotIn(FieldSensor, vs...))
+}
+
+// SensorGT applies the GT predicate on the "sensor" field.
+func SensorGT(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldGT(FieldSensor, v))
+}
+
+// SensorGTE applies the GTE predicate on the "sensor" field.
+func SensorGTE(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldGTE(FieldSensor, v))
+}
+
+// SensorLT applies the LT predicate on the "sensor" field.
+func SensorLT(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldLT(FieldSensor, v))
+}
+
+// SensorLTE applies the LTE predicate on the "sensor" field.
+func SensorLTE(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldLTE(FieldSensor, v))
+}
+
+// SensorContains applies the Contains predicate on the "sensor" field.
+func SensorContains(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldContains(FieldSensor, v))
+}
+
+// SensorHasPrefix applies the HasPrefix predicate on the "sensor" field.
+func SensorHasPrefix(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldHasPrefix(FieldSensor, v))
+}
+
+// SensorHasSuffix applies the HasSuffix predicate on the "sensor" field.
+func SensorHasSuffix(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldHasSuffix(FieldSensor, v))
+}
+
+// SensorEqualFold applies the EqualFold predicate on the "sensor" field.
+func SensorEqualFold(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldEqualFold(FieldSensor, v))
+}
+
+// SensorContainsFold applies the ContainsFold predicate on the "sensor" field.
+func SensorContainsFold(v string) predicate.SecuritySource {
+	return predicate.SecuritySource(sql.FieldContainsFold(FieldSensor, v))
 }
 
 // CreatedAtEQ applies the EQ predicate on the "created_at" field.

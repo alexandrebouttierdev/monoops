@@ -12,18 +12,24 @@ import {
   updateSecuritySource,
   type SecuritySource,
 } from '../../lib/api/securityModule'
-import { formatCount } from '../../lib/format'
 import { canManageSecurity } from '../../lib/roles'
 import {
+  awaitsFirstMessage,
   plural,
-  sourceInput,
   sourceKind,
   sourceProblem,
   sourceState,
+  toolNames,
+} from '../../lib/securityModule'
+import {
+  certificateWarning,
+  retentionLimits,
+  sourceInput,
+  sourceTarget,
   sourceToValues,
   testSteps,
   testVerdict,
-} from '../../lib/securityModule'
+} from '../../lib/securitySource'
 import { securityRetentionSchema, type SecurityRetentionValues } from '../../schemas/securitySource'
 import { useSecurityOverview } from './useSecurityOverview'
 
@@ -48,7 +54,11 @@ export function useSecuritySourcesPage() {
       ),
     onSettled: refresh,
   })
-  const [pendingDeletion, setPendingDeletion] = useState<{ id: string; name: string } | null>(null)
+  const [pendingDeletion, setPendingDeletion] = useState<{
+    id: string
+    name: string
+    tool: string
+  } | null>(null)
   const remove = useMutation({
     mutationFn: deleteSecuritySource,
     onSuccess: () => setPendingDeletion(null),
@@ -66,7 +76,7 @@ export function useSecuritySourcesPage() {
     canManage,
     empty: data !== undefined && sources.length === 0,
     secretsAvailable: data?.secretsAvailable ?? true,
-    maxEvents: formatCount(data?.maxEvents),
+    limits: data ? retentionLimits(data) : null,
     retentionDays: data?.retentionDays ?? null,
     rows: sources.map((source) => {
       const timeline = overview.data?.timelines.find((item) => item.sourceId === source.id)
@@ -75,7 +85,7 @@ export function useSecuritySourcesPage() {
         id: source.id,
         name: source.name,
         kind: sourceKind(source),
-        address: source.settings?.url ?? null,
+        target: sourceTarget(source.settings),
         enabled: source.enabled,
         state: sourceState(source, now),
         volume: timeline ? plural(timeline.total, 'alerte') : '—',
@@ -83,7 +93,10 @@ export function useSecuritySourcesPage() {
           ? 'sur 24 h'
           : source.access === 'bouncer'
             ? 'décisions seulement'
-            : 'pas encore lues',
+            : awaitsFirstMessage(source)
+              ? 'rien reçu encore'
+              : 'pas encore lues',
+        certificate: certificateWarning(source, now),
         problem: failing ? sourceProblem(source.lastError, source.lastErrorStatus) : null,
         isTesting: test.isPending && testedId === source.id,
         test:
@@ -91,7 +104,7 @@ export function useSecuritySourcesPage() {
             ? {
                 ok: test.data?.ok ?? false,
                 verdict: test.data ? testVerdict(test.data) : 'non lancé',
-                steps: test.data ? testSteps(test.data, source.access) : [],
+                steps: test.data ? testSteps(test.data, sourceInput(sourceToValues(source))) : [],
                 error: test.error?.message ?? null,
               }
             : null,
@@ -104,9 +117,9 @@ export function useSecuritySourcesPage() {
     actionError: toggle.error?.message ?? null,
     pendingDeletion,
     askDelete: (id: string) =>
-      find(id, ({ name }) => {
+      find(id, ({ name, type }) => {
         remove.reset()
-        setPendingDeletion({ id, name })
+        setPendingDeletion({ id, name, tool: toolNames[type] })
       }),
     cancelDelete: () => setPendingDeletion(null),
     confirmDelete: () => pendingDeletion && remove.mutate(pendingDeletion.id),

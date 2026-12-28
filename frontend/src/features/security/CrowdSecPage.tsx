@@ -98,7 +98,7 @@ export function CrowdSecPage() {
             <Panel
               title="Dernières alertes"
               level="section"
-              actions={<PanelLink to="/security/events">Toutes les alertes</PanelLink>}
+              actions={<PanelLink to={page.latest.to}>Toutes les alertes</PanelLink>}
             >
               {page.latest.state.isLoading && <InlineLoader />}
               {page.latest.state.isError && (

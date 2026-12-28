@@ -1,7 +1,7 @@
-import { Hourglass } from 'lucide-react'
 import { Panel } from '../../components/ui/Panel'
 import { PanelLink } from '../../components/ui/PanelLink'
 import type { CrowdSecBlockModel } from '../../lib/securityModule'
+import { BlockMessage } from './BlockMessage'
 import { Figures } from './Figures'
 import { RankedList } from './RankedList'
 import { SourceStateLabel } from './SourceStateLabel'
@@ -16,13 +16,11 @@ export function CrowdSecBlock({ block }: { block: CrowdSecBlockModel }) {
       actions={<PanelLink to="/security/crowdsec">Détail</PanelLink>}
     >
       {block.pending ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-1 rounded-md bg-inset px-4 py-7 text-center">
-          <Hourglass className="mb-1 h-5 w-5 text-text-muted" aria-hidden="true" />
-          <strong className="font-semibold text-text-primary">Aucune lecture réussie encore</strong>
-          <span className="text-[13px] text-text-secondary">
-            Les premiers nombres arrivent avec la première lecture.
-          </span>
-        </div>
+        <BlockMessage
+          kind="unknown"
+          title="Aucune lecture réussie encore"
+          text="Les premiers nombres arrivent avec la première lecture."
+        />
       ) : (
         <>
           <Figures figures={block.figures} stale={block.stale} />

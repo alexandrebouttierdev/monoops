@@ -20,6 +20,7 @@ import {
   decisionRow,
   decisionsHeadline,
   eventRow,
+  eventsPath,
   plural,
   rankedItems,
   securityWindows,
@@ -49,8 +50,8 @@ export function useCrowdSecPage() {
     refetchInterval: refreshInterval,
   })
   const latestQuery = useQuery({
-    queryKey: [...securityModuleQueryKey, 'events', 'latest'],
-    queryFn: () => listSecurityEvents({ limit: latestAlerts }),
+    queryKey: [...securityModuleQueryKey, 'events', 'latest', 'crowdsec'],
+    queryFn: () => listSecurityEvents({ sourceType: 'crowdsec', limit: latestAlerts }),
     refetchInterval: refreshInterval,
   })
 
@@ -101,6 +102,7 @@ export function useCrowdSecPage() {
     },
     latest: {
       state: loadState(latestQuery),
+      to: eventsPath({ tool: 'crowdsec' }),
       rows: (latestQuery.data?.events ?? []).map((event) => eventRow(event, now)),
     },
   }

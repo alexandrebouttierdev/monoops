@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestConfigValidateCollectionBounds(t *testing.T) {
 	config := Config{
@@ -32,6 +35,9 @@ func TestConfigValidateCollectionBounds(t *testing.T) {
 		{"relative backup jobs directory", func(c *Config) { c.BackupJobsDir = "jobs" }},
 		{"relative host root", func(c *Config) { c.HostRoot = "host" }},
 		{"empty host root", func(c *Config) { c.HostRoot = "" }},
+		{"relative EVE directory", func(c *Config) { c.EVEDirectories = []string{"/var/log/suricata", "suricata"} }},
+		{"parent EVE directory", func(c *Config) { c.EVEDirectories = []string{"/var/log/../../etc"} }},
+		{"whole machine as an EVE directory", func(c *Config) { c.EVEDirectories = []string{"/"} }},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -196,5 +202,23 @@ func TestHostRootTellsAContainerApart(t *testing.T) {
 		if config.HostRoot != want.root || config.InContainer() != want.inContainer {
 			t.Errorf("%q: root %q, in a container %v; want %q, %v", value, config.HostRoot, config.InContainer(), want.root, want.inContainer)
 		}
+	}
+}
+
+func TestTheMachineAdministratorOpensTheSuricataInputs(t *testing.T) {
+	t.Chdir(t.TempDir()) // no manager.yaml from the repository
+	config, err := LoadConfig()
+	if err != nil || !slices.Equal(config.EVEDirectories, []string{"/var/log/suricata"}) || config.SyslogEnabled {
+		t.Fatalf("default = (%q, %v, %v), want the directory of Suricata and no port", config.EVEDirectories, config.SyslogEnabled, err)
+	}
+	t.Setenv("MONOOPS_SECURITY_EVE_DIRECTORIES", "/srv/suricata /var/log/ids")
+	t.Setenv("MONOOPS_SECURITY_SYSLOG_ENABLED", "true")
+	config, err = LoadConfig()
+	if err != nil || !slices.Equal(config.EVEDirectories, []string{"/srv/suricata", "/var/log/ids"}) || !config.SyslogEnabled {
+		t.Fatalf("environment = (%q, %v, %v)", config.EVEDirectories, config.SyslogEnabled, err)
+	}
+	t.Setenv("MONOOPS_SECURITY_EVE_DIRECTORIES", "/")
+	if _, err := LoadConfig(); err == nil {
+		t.Fatal("the whole machine is opened")
 	}
 }

@@ -1,6 +1,6 @@
 # Module Sécurité (CrowdSec et Suricata) : audit et architecture
 
-27 décembre 2026. Validée par le propriétaire le même jour, décisions du § 2 comprises. Lot 1 (Docker) et lot 2 (socle et CrowdSec) réalisés ; lots 3 à 5 à faire. Ce qui a changé pendant la réalisation est signalé par « Réalisé ».
+27 décembre 2026. Validée par le propriétaire le même jour, décisions du § 2 comprises. Lot 1 (Docker), lot 2 (socle et CrowdSec) et lot 3 (Suricata) réalisés ; lots 4 et 5 à faire. Ce qui a changé pendant la réalisation est signalé par « Réalisé ».
 
 ## 1. Audit
 
@@ -125,12 +125,15 @@ Vector, Fluent Bit --POST /security/ingest------+   valide, normalise,     +-> s
 - Le fichier est choisi dans l'interface, à l'intérieur des répertoires de `security_eve_directories` (`manager.yaml`, donc réservé à root). Un lien symbolique qui en sort est refusé.
 - Lecture par blocs, lignes de 1 Mio au plus (OPNsense peut y joindre 100 Ko de charge utile, encodée deux fois). La position est enregistrée **dans la même transaction** que les événements : pas de perte ni de doublon au redémarrage.
 - Rotation par renommage (l'ancien fichier est suivi jusqu'à l'apparition du nouveau) et par troncature. Une nouvelle source commence à la fin du fichier.
+- **Réalisé en plus** : la même lecture suit un fichier renommé pendant un arrêt de MonoOps, reconnu à son inode et à l'empreinte de son début.
 
 ### 3.3 Suricata par syslog
 
 - Un port par source, 1024 au minimum. TLS recommandé, avec certificat client en option ; TCP et UDP possibles. UDP peut perdre et tronquer des messages : l'interface le dit.
 - Syslog n'authentifie pas l'expéditeur. La liste des adresses autorisées est donc obligatoire, et le certificat client est la seule vraie authentification.
 - 64 Kio par message, 16 connexions par source, délais d'inactivité. Un message illisible est compté, jamais conservé.
+- **Réalisé autrement** : une connexion silencieuse n'est pas fermée, car une sonde peut n'avoir rien à dire pendant des heures et l'expéditeur perdrait son message suivant ; les connexions mortes sont trouvées par TCP. La réception est fermée tant que `security_syslog_enabled` n'est pas vrai.
+- **Réalisé en plus** : MonoOps peut créer le certificat qu'il présente, avec le nom que l'expéditeur vérifiera.
 
 ### 3.4 Suricata par collecteur HTTP
 
@@ -163,7 +166,7 @@ La valeur d'origine reste affichée. **CrowdSec n'en fournit pas** : ses alertes
 
 ### 4.3 Volume
 
-- Rétention de 30 jours, réglable, et 100 000 événements au plus : la première limite atteinte s'applique. Taille attendue de 100 à 200 Mo au maximum, **estimation à mesurer**.
+- Rétention de 30 jours, réglable, et 100 000 événements au plus : la première limite atteinte s'applique. **Réalisé en plus** : 50 000 relevés du trafic, avec leur propre limite, pour qu'ils ne chassent pas les alertes. Taille attendue de 100 à 200 Mo au maximum, **estimation à mesurer**.
 - 200 événements par seconde et par source, écrits par lots. Au-delà, les événements sont comptés et l'interface affiche combien n'ont pas été conservés.
 - Seul le type `alert` est activé par défaut. `anomaly`, `dns`, `http`, `tls`, `flow` et `stats` s'activent source par source, avec un avertissement sur le volume.
 

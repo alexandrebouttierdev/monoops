@@ -17774,12 +17774,15 @@ type SecuritySourceMutation struct {
 	enabled              *bool
 	settings             *string
 	secret               *string
+	position             *string
 	last_success_at      *time.Time
+	last_received_at     *time.Time
 	failing_since        *time.Time
 	last_error           *string
 	last_error_status    *int
 	addlast_error_status *int
 	decisions_truncated  *bool
+	sensor               *string
 	created_at           *time.Time
 	updated_at           *time.Time
 	clearedFields        map[string]struct{}
@@ -18072,6 +18075,42 @@ func (m *SecuritySourceMutation) ResetSecret() {
 	m.secret = nil
 }
 
+// SetPosition sets the "position" field.
+func (m *SecuritySourceMutation) SetPosition(s string) {
+	m.position = &s
+}
+
+// Position returns the value of the "position" field in the mutation.
+func (m *SecuritySourceMutation) Position() (r string, exists bool) {
+	v := m.position
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPosition returns the old "position" field's value of the SecuritySource entity.
+// If the SecuritySource object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SecuritySourceMutation) OldPosition(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPosition is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPosition requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPosition: %w", err)
+	}
+	return oldValue.Position, nil
+}
+
+// ResetPosition resets all changes to the "position" field.
+func (m *SecuritySourceMutation) ResetPosition() {
+	m.position = nil
+}
+
 // SetLastSuccessAt sets the "last_success_at" field.
 func (m *SecuritySourceMutation) SetLastSuccessAt(t time.Time) {
 	m.last_success_at = &t
@@ -18119,6 +18158,55 @@ func (m *SecuritySourceMutation) LastSuccessAtCleared() bool {
 func (m *SecuritySourceMutation) ResetLastSuccessAt() {
 	m.last_success_at = nil
 	delete(m.clearedFields, securitysource.FieldLastSuccessAt)
+}
+
+// SetLastReceivedAt sets the "last_received_at" field.
+func (m *SecuritySourceMutation) SetLastReceivedAt(t time.Time) {
+	m.last_received_at = &t
+}
+
+// LastReceivedAt returns the value of the "last_received_at" field in the mutation.
+func (m *SecuritySourceMutation) LastReceivedAt() (r time.Time, exists bool) {
+	v := m.last_received_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastReceivedAt returns the old "last_received_at" field's value of the SecuritySource entity.
+// If the SecuritySource object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SecuritySourceMutation) OldLastReceivedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastReceivedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastReceivedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastReceivedAt: %w", err)
+	}
+	return oldValue.LastReceivedAt, nil
+}
+
+// ClearLastReceivedAt clears the value of the "last_received_at" field.
+func (m *SecuritySourceMutation) ClearLastReceivedAt() {
+	m.last_received_at = nil
+	m.clearedFields[securitysource.FieldLastReceivedAt] = struct{}{}
+}
+
+// LastReceivedAtCleared returns if the "last_received_at" field was cleared in this mutation.
+func (m *SecuritySourceMutation) LastReceivedAtCleared() bool {
+	_, ok := m.clearedFields[securitysource.FieldLastReceivedAt]
+	return ok
+}
+
+// ResetLastReceivedAt resets all changes to the "last_received_at" field.
+func (m *SecuritySourceMutation) ResetLastReceivedAt() {
+	m.last_received_at = nil
+	delete(m.clearedFields, securitysource.FieldLastReceivedAt)
 }
 
 // SetFailingSince sets the "failing_since" field.
@@ -18325,6 +18413,42 @@ func (m *SecuritySourceMutation) ResetDecisionsTruncated() {
 	m.decisions_truncated = nil
 }
 
+// SetSensor sets the "sensor" field.
+func (m *SecuritySourceMutation) SetSensor(s string) {
+	m.sensor = &s
+}
+
+// Sensor returns the value of the "sensor" field in the mutation.
+func (m *SecuritySourceMutation) Sensor() (r string, exists bool) {
+	v := m.sensor
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSensor returns the old "sensor" field's value of the SecuritySource entity.
+// If the SecuritySource object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SecuritySourceMutation) OldSensor(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSensor is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSensor requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSensor: %w", err)
+	}
+	return oldValue.Sensor, nil
+}
+
+// ResetSensor resets all changes to the "sensor" field.
+func (m *SecuritySourceMutation) ResetSensor() {
+	m.sensor = nil
+}
+
 // SetCreatedAt sets the "created_at" field.
 func (m *SecuritySourceMutation) SetCreatedAt(t time.Time) {
 	m.created_at = &t
@@ -18431,7 +18555,7 @@ func (m *SecuritySourceMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SecuritySourceMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 15)
 	if m.name != nil {
 		fields = append(fields, securitysource.FieldName)
 	}
@@ -18447,8 +18571,14 @@ func (m *SecuritySourceMutation) Fields() []string {
 	if m.secret != nil {
 		fields = append(fields, securitysource.FieldSecret)
 	}
+	if m.position != nil {
+		fields = append(fields, securitysource.FieldPosition)
+	}
 	if m.last_success_at != nil {
 		fields = append(fields, securitysource.FieldLastSuccessAt)
+	}
+	if m.last_received_at != nil {
+		fields = append(fields, securitysource.FieldLastReceivedAt)
 	}
 	if m.failing_since != nil {
 		fields = append(fields, securitysource.FieldFailingSince)
@@ -18461,6 +18591,9 @@ func (m *SecuritySourceMutation) Fields() []string {
 	}
 	if m.decisions_truncated != nil {
 		fields = append(fields, securitysource.FieldDecisionsTruncated)
+	}
+	if m.sensor != nil {
+		fields = append(fields, securitysource.FieldSensor)
 	}
 	if m.created_at != nil {
 		fields = append(fields, securitysource.FieldCreatedAt)
@@ -18486,8 +18619,12 @@ func (m *SecuritySourceMutation) Field(name string) (ent.Value, bool) {
 		return m.Settings()
 	case securitysource.FieldSecret:
 		return m.Secret()
+	case securitysource.FieldPosition:
+		return m.Position()
 	case securitysource.FieldLastSuccessAt:
 		return m.LastSuccessAt()
+	case securitysource.FieldLastReceivedAt:
+		return m.LastReceivedAt()
 	case securitysource.FieldFailingSince:
 		return m.FailingSince()
 	case securitysource.FieldLastError:
@@ -18496,6 +18633,8 @@ func (m *SecuritySourceMutation) Field(name string) (ent.Value, bool) {
 		return m.LastErrorStatus()
 	case securitysource.FieldDecisionsTruncated:
 		return m.DecisionsTruncated()
+	case securitysource.FieldSensor:
+		return m.Sensor()
 	case securitysource.FieldCreatedAt:
 		return m.CreatedAt()
 	case securitysource.FieldUpdatedAt:
@@ -18519,8 +18658,12 @@ func (m *SecuritySourceMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldSettings(ctx)
 	case securitysource.FieldSecret:
 		return m.OldSecret(ctx)
+	case securitysource.FieldPosition:
+		return m.OldPosition(ctx)
 	case securitysource.FieldLastSuccessAt:
 		return m.OldLastSuccessAt(ctx)
+	case securitysource.FieldLastReceivedAt:
+		return m.OldLastReceivedAt(ctx)
 	case securitysource.FieldFailingSince:
 		return m.OldFailingSince(ctx)
 	case securitysource.FieldLastError:
@@ -18529,6 +18672,8 @@ func (m *SecuritySourceMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldLastErrorStatus(ctx)
 	case securitysource.FieldDecisionsTruncated:
 		return m.OldDecisionsTruncated(ctx)
+	case securitysource.FieldSensor:
+		return m.OldSensor(ctx)
 	case securitysource.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	case securitysource.FieldUpdatedAt:
@@ -18577,12 +18722,26 @@ func (m *SecuritySourceMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetSecret(v)
 		return nil
+	case securitysource.FieldPosition:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPosition(v)
+		return nil
 	case securitysource.FieldLastSuccessAt:
 		v, ok := value.(time.Time)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetLastSuccessAt(v)
+		return nil
+	case securitysource.FieldLastReceivedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastReceivedAt(v)
 		return nil
 	case securitysource.FieldFailingSince:
 		v, ok := value.(time.Time)
@@ -18611,6 +18770,13 @@ func (m *SecuritySourceMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetDecisionsTruncated(v)
+		return nil
+	case securitysource.FieldSensor:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSensor(v)
 		return nil
 	case securitysource.FieldCreatedAt:
 		v, ok := value.(time.Time)
@@ -18674,6 +18840,9 @@ func (m *SecuritySourceMutation) ClearedFields() []string {
 	if m.FieldCleared(securitysource.FieldLastSuccessAt) {
 		fields = append(fields, securitysource.FieldLastSuccessAt)
 	}
+	if m.FieldCleared(securitysource.FieldLastReceivedAt) {
+		fields = append(fields, securitysource.FieldLastReceivedAt)
+	}
 	if m.FieldCleared(securitysource.FieldFailingSince) {
 		fields = append(fields, securitysource.FieldFailingSince)
 	}
@@ -18699,6 +18868,9 @@ func (m *SecuritySourceMutation) ClearField(name string) error {
 	switch name {
 	case securitysource.FieldLastSuccessAt:
 		m.ClearLastSuccessAt()
+		return nil
+	case securitysource.FieldLastReceivedAt:
+		m.ClearLastReceivedAt()
 		return nil
 	case securitysource.FieldFailingSince:
 		m.ClearFailingSince()
@@ -18732,8 +18904,14 @@ func (m *SecuritySourceMutation) ResetField(name string) error {
 	case securitysource.FieldSecret:
 		m.ResetSecret()
 		return nil
+	case securitysource.FieldPosition:
+		m.ResetPosition()
+		return nil
 	case securitysource.FieldLastSuccessAt:
 		m.ResetLastSuccessAt()
+		return nil
+	case securitysource.FieldLastReceivedAt:
+		m.ResetLastReceivedAt()
 		return nil
 	case securitysource.FieldFailingSince:
 		m.ResetFailingSince()
@@ -18746,6 +18924,9 @@ func (m *SecuritySourceMutation) ResetField(name string) error {
 		return nil
 	case securitysource.FieldDecisionsTruncated:
 		m.ResetDecisionsTruncated()
+		return nil
+	case securitysource.FieldSensor:
+		m.ResetSensor()
 		return nil
 	case securitysource.FieldCreatedAt:
 		m.ResetCreatedAt()

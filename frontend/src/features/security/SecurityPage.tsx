@@ -9,7 +9,9 @@ import { BarLegend, EventBars } from './EventBars'
 import { LatestEvents } from './LatestEvents'
 import { NoSource } from './NoSource'
 import { Notice } from './Notice'
+import { SeriousEvents } from './SeriousEvents'
 import { SourceStateLabel } from './SourceStateLabel'
+import { SuricataBlock } from './SuricataBlock'
 import { useSecurityPage } from './useSecurityPage'
 
 /** What the security tools reported, and whether they could be read. */
@@ -56,11 +58,11 @@ export function SecurityPage() {
             <Panel
               title={view.chart.title}
               level="section"
-              context={view.chart.series.length > 1 ? 'une échelle par source' : undefined}
+              context={view.chart.context}
               actions={view.chart.withSeverities ? <BarLegend /> : undefined}
             >
               <EventBars series={view.chart.series} ticks={view.chart.ticks} />
-              {view.chart.series.length > 1 && (
+              {view.chart.severalTools && (
                 <p className="text-pretty text-[13px] text-text-secondary">
                   Deux outils peuvent signaler le même incident : ce total compte des événements,
                   pas des attaques distinctes.
@@ -69,14 +71,25 @@ export function SecurityPage() {
             </Panel>
           )}
           <div className="grid gap-4 xl:grid-cols-12">
-            <Panel
-              title="Derniers événements"
-              level="section"
-              className="xl:col-span-7"
-              actions={<PanelLink to="/security/events">Tous les événements</PanelLink>}
-            >
-              <LatestEvents rows={view.latest} empty="Aucun événement enregistré." />
-            </Panel>
+            {view.serious ? (
+              <Panel
+                title="Derniers événements graves"
+                level="section"
+                className="xl:col-span-7"
+                actions={<PanelLink to={view.serious.to}>{view.serious.link}</PanelLink>}
+              >
+                <SeriousEvents rows={view.serious.rows} />
+              </Panel>
+            ) : (
+              <Panel
+                title="Derniers événements"
+                level="section"
+                className="xl:col-span-7"
+                actions={<PanelLink to="/security/events">Tous les événements</PanelLink>}
+              >
+                <LatestEvents rows={view.latest} empty="Aucun événement enregistré." />
+              </Panel>
+            )}
             <div className="flex flex-col gap-4 xl:col-span-5">
               <Panel
                 title="Sources"
@@ -105,9 +118,16 @@ export function SecurityPage() {
                   ))}
                 </ul>
               </Panel>
-              {view.crowdSec && <CrowdSecBlock block={view.crowdSec} />}
+              {view.crowdSec && !view.suricata && <CrowdSecBlock block={view.crowdSec} />}
+              {view.suricata && !view.crowdSec && <SuricataBlock block={view.suricata} />}
             </div>
           </div>
+          {view.crowdSec && view.suricata && (
+            <div className="grid gap-4 xl:grid-cols-2">
+              <CrowdSecBlock block={view.crowdSec} />
+              <SuricataBlock block={view.suricata} />
+            </div>
+          )}
         </>
       )}
     </div>

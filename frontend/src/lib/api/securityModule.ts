@@ -3,41 +3,74 @@ import { requestJSON } from './client'
 /** Security module: sources, events and decisions (API_CONTRACTS.md § 4.15). */
 export type SecuritySeverity = 'critical' | 'high' | 'medium' | 'low' | 'info' | 'none'
 export type SecuritySourceStatus = 'disabled' | 'pending' | 'ok' | 'error'
+export type SecuritySourceType = 'crowdsec' | 'suricata'
 export type CrowdSecAccess = 'machine' | 'bouncer'
+export type SuricataAccess = 'file' | 'syslog'
+export type SecuritySourceAccess = CrowdSecAccess | SuricataAccess
+export type SyslogProtocol = 'tls' | 'tcp' | 'udp'
+/** Types of EVE events a Suricata source may keep besides its alerts. */
+export type SuricataEventType = 'anomaly' | 'dns' | 'http' | 'tls' | 'flow' | 'stats'
+/** An alert, or a record of the traffic, which is not one. */
+export type SecurityRecordKind = Exclude<SuricataEventType, 'stats'>
+export type SecurityEventKind = 'alert' | SecurityRecordKind
 export type SecurityWindowName = '24h' | '7d' | '30d'
 
+/** Settings of every type of source; the ones a source does not use are empty. */
 export type SecuritySourceSettings = {
   url: string
   machineId: string
   caCertificate: string
   allowPlainHttp: boolean
   intervalSeconds: number
+  path: string
+  protocol: SyslogProtocol | ''
+  port: number
+  senders: string[]
+  certificate: string
+  eventTypes: SuricataEventType[]
+}
+
+/** Last report of Suricata on itself, counted from its start. */
+export type SuricataSensor = {
+  reportedAt: string
+  uptimeSeconds: number
+  packets: number
+  dropped: number
 }
 
 export type SecuritySource = {
   id: string
   name: string
-  type: 'crowdsec'
+  type: SecuritySourceType
   enabled: boolean
   status: SecuritySourceStatus
-  access: CrowdSecAccess
+  access: SecuritySourceAccess
+  /** Null for a source that opens no port. */
+  protocol: SyslogProtocol | null
+  eventTypes: SuricataEventType[]
   /** Null for who cannot manage the sources. The secret is never served. */
   settings: SecuritySourceSettings | null
   lastSuccessAt: string | null
+  /** When Suricata last wrote or sent something. */
+  lastReceivedAt: string | null
   failingSince: string | null
   lastError: string | null
   lastErrorStatus: number | null
   decisionsTruncated: boolean
+  sensor: SuricataSensor | null
+  certificateExpiresAt: string | null
 }
 
 export type SecuritySourceInput = {
   name: string
-  type: 'crowdsec'
+  type: SecuritySourceType
   enabled: boolean
-  access: CrowdSecAccess
-  settings: SecuritySourceSettings
+  access: SecuritySourceAccess
+  settings: Partial<SecuritySourceSettings>
   /** Absent: the stored secret is kept. */
   secret?: string
+  /** Asks for a new certificate, made for the address the senders use. */
+  certificateName?: string
 }
 
 export type SecuritySourceList = {
@@ -45,6 +78,12 @@ export type SecuritySourceList = {
   secretsAvailable: boolean
   retentionDays: number
   maxEvents: number
+  /** The records of the traffic have their own limit. */
+  maxRecords: number
+  /** Where an EVE file may be; empty for who cannot manage the sources. */
+  eveDirectories: string[]
+  /** Whether the configuration of the machine lets a source open a port. */
+  syslogEnabled: boolean
 }
 
 export type SecurityWindow = {
@@ -75,16 +114,61 @@ export type CrowdSecSummary = {
   scenarios: RankedItem[]
 }
 
+export type RankedSignature = {
+  name: string
+  category: string | null
+  severity: SecuritySeverity
+  lastAt: string
+  count: number
+}
+
+/** Null alerts are not known, which is not zero. */
+export type SuricataSummary = {
+  alerts: {
+    total: number
+    recent: number
+    severities: SecurityBar
+    signatures: number
+    categories: number
+    addresses: number
+    protocols: number
+  } | null
+  signatures: RankedSignature[]
+  categories: RankedItem[]
+  addresses: RankedItem[]
+  protocols: RankedItem[]
+  lastAlertAt: string | null
+}
+
+/** What a source received on the period, whatever was kept of it. */
+export type SourceIntake = {
+  sourceId: string
+  received: number
+  unreadable: number
+  dropped: number
+  refused: number
+}
+
 export type SecurityEvent = {
   id: string
   sourceId: string
   sourceName: string
-  sourceType: 'crowdsec'
+  sourceType: SecuritySourceType
+  kind: SecurityEventKind
   severity: SecuritySeverity
   title: string
   message: string | null
+  category: string | null
+  signatureId: number | null
+  /** The severity as the tool writes it. */
+  toolSeverity: number | null
   scope: string | null
   address: string | null
+  port: number | null
+  targetAddress: string | null
+  targetPort: number | null
+  protocol: string | null
+  appProtocol: string | null
   country: string | null
   asName: string | null
   action: string | null
@@ -117,7 +201,10 @@ export type SecurityOverview = {
   sources: SecuritySource[]
   timelines: SecurityTimeline[]
   crowdsec: CrowdSecSummary | null
+  suricata: SuricataSummary | null
   latestEvents: SecurityEvent[]
+  /** Critical and high events of the period: their number and the last ones. */
+  seriousEvents: { count: number; events: SecurityEvent[] }
 }
 
 export type CrowdSecOverview = {
@@ -127,9 +214,29 @@ export type CrowdSecOverview = {
   summary: CrowdSecSummary | null
 }
 
+export type SuricataOverview = {
+  window: SecurityWindow
+  sources: SecuritySource[]
+  timelines: SecurityTimeline[]
+  summary: SuricataSummary | null
+  latestEvents: SecurityEvent[]
+  intake: SourceIntake[]
+  records: Partial<Record<SecurityRecordKind, number>>
+}
+
 export type SourceTestStep = {
-  name: 'address' | 'certificate' | 'authentication' | 'read'
-  status: 'ok' | 'failed' | 'skipped'
+  name:
+    | 'address'
+    | 'certificate'
+    | 'authentication'
+    | 'read'
+    | 'file'
+    | 'permission'
+    | 'format'
+    | 'port'
+    | 'message'
+  /** waiting: nothing came yet, which is not a failure. */
+  status: 'ok' | 'failed' | 'skipped' | 'waiting'
   error: { code: string; status: number | null } | null
 }
 
@@ -138,9 +245,15 @@ export type SourceTest = {
   steps: SourceTestStep[]
   alerts: number | null
   decisions: number | null
+  /** EVE events read at the end of a file. */
+  lines: number | null
+  certificateExpiresAt: string | null
+  lastReceivedAt: string | null
 }
 
 export type SecurityEventQuery = {
+  sourceType?: SecuritySourceType
+  kinds?: SecurityEventKind[]
   severities?: SecuritySeverity[]
   search?: string
   address?: string
@@ -160,12 +273,17 @@ export function getCrowdSecOverview(window: SecurityWindowName): Promise<CrowdSe
   return requestJSON<CrowdSecOverview>(`${base}/crowdsec?window=${window}`)
 }
 
+export function getSuricataOverview(window: SecurityWindowName): Promise<SuricataOverview> {
+  return requestJSON<SuricataOverview>(`${base}/suricata?window=${window}`)
+}
+
 export function listSecurityEvents(
   query: SecurityEventQuery,
 ): Promise<{ events: SecurityEvent[]; nextCursor: string | null }> {
   const params = new URLSearchParams()
   if (query.severities?.length) params.set('severity', query.severities.join(','))
-  for (const key of ['search', 'address', 'cursor'] as const) {
+  if (query.kinds?.length) params.set('kind', query.kinds.join(','))
+  for (const key of ['sourceType', 'search', 'address', 'cursor'] as const) {
     const value = query[key]
     if (value) params.set(key, value)
   }
