@@ -88,18 +88,51 @@ L'accès Docker est une capacité privilégiée de l'hôte. La solution cible es
 - Empreinte mémoire faible, adaptée à un serveur modeste.
 - Interfaces responsive avec thèmes sombre et clair.
 
-## 6. État de l'implémentation v2.1
+## 6. État de l'implémentation
 
-Présent dans le dépôt : module Backend unique, authentification locale (compte initial `admin` / `admin` à changer), collecte système/Docker, API REST protégée, persistance Ent/SQLite, proxy Docker Unix filtré, interface Web et unités systemd. Le contrat exact de chaque route est API_CONTRACTS.md ; le calcul de chaque métrique est METRICS_COLLECTION.md.
+### Fonctionnalités livrées
 
-Limites connues, à ne pas présenter comme fonctionnelles :
+Le dépôt contient actuellement :
 
-- Modules d'administration (SPEC_ADMINISTRATION.md) : sont livrés les comptes multiples et les rôles (phase 1A), les sessions, le verrouillage, la politique de sécurité et le journal d'audit consultable (phase 1B), la double authentification par application TOTP et codes de secours avec son coffre de secrets (phase 1C), la lecture du journal système (phase 2, module J), la consultation des services système (phase 3, module S en lecture) et leurs actions en liste blanche (phase 5 : démarrer, arrêter, redémarrer, recharger, exécuter un timer, « Redémarrer » depuis une alerte, règle polkit générée), les alertes et leurs notifications (phase 4 : règles, cycle de vie, acquittement, indicateurs, silences, canaux Telegram, Discord, Gotify, ntfy, SMTP et webhook signé, regroupement et renotification), les sauvegardes restic (phase 6 : dépôt local, rest-server, S3 ou SFTP avec la clé SSH propre au Manager et la clé d'hôte épinglée, sauvegardes manuelles et planifiées, historique, instantanés, rétention, vérification, restauration en quarantaine ou, après simulation, à l'emplacement d'origine (D-2), catalogue de tâches de maintenance planifiées (D-1 : nettoyage du journal), archive téléchargeable (D-2), copie cohérente de bases SQLite (D-3), rattachement d'un dépôt existant, diff entre instantanés, copie vers un dépôt de copie), les vulnérabilités des paquets système (module V : Grype dans l'unité dédiée `monoops-vulnscan.service`, scans planifiés et manuels, onglet de la page Machine avec la marche à suivre pour corriger, synthèse du tableau de bord, règle d'alerte ; Debian, Ubuntu, Alpine et distributions RPM à base SQLite) les jetons d'API en lecture, puis avec des portées d'action (décision D-4) (phase 8A), les passkeys et clés FIDO2 comme second facteur (phase 8B) et, si la politique l'autorise, la connexion par passkey seule (décision D-14), les tâches planifiées en lecture seule (phase 7 : crontabs du système, scripts run-parts, timers, dernières exécutions, inspecteur d'expression) ainsi que le redémarrage et l'extinction de la machine (module M, désactivé par défaut). Aucune entrée de navigation ne reste « à venir ».
-- Aucun journal de conteneur.
-- Le passage de PostgreSQL à SQLite ne migre pas les données existantes.
-- Installation avec Docker : sauvegardes, vulnérabilités, tâches de maintenance et actions sur les services absentes, faute d'unités systemd fournies ; mise à jour annoncée, à lancer sur la machine ; services systemd visibles avec `compose.systemd.yaml` seulement. Docker rootless, Podman et SELinux non essayés.
-- Module Sécurité : la réception HTTP pour un collecteur distant est prévue, pas livrée. Essayé avec CrowdSec 1.8.3 et Suricata 7.0.17 et 8.0.9 ; la réception syslog n'a pas été essayée avec un vrai OPNsense, rsyslog ni syslog-ng (SECURITY_MODULE.md § 8).
-- La mise à jour de MonoOps depuis l'interface (SPEC_ADMINISTRATION.md § 8 quater) n'installe que la dernière release signée, sur un clic ; pas d'installation automatique, de version bêta ni de retour volontaire à une ancienne version.
+- La supervision locale de l'hôte : métriques système, historiques, stockage, réseau, températures disponibles et état des collecteurs.
+- La supervision Docker : découverte des conteneurs, métriques, inventaire des images, volumes et réseaux, événements et journaux stdout/stderr.
+- La consultation du journal systemd, des services, timers, sockets et tâches planifiées.
+- Les alertes avec acquittement, silences, historique et notifications Telegram, Discord, Gotify, ntfy, SMTP et webhook signé.
+- Les sauvegardes restic, les restaurations, les vérifications et la gestion de dépôts.
+- L'analyse des paquets système avec Grype, les scans planifiés ou manuels et l'historique des vulnérabilités.
+- Les comptes et rôles, les sessions, le journal d'audit, les jetons d'API, TOTP, passkeys et clés FIDO2.
+- La mise à jour native depuis l'interface, après vérification de la signature de la release.
+- Le module Sécurité en lecture seule : lecture des alertes et décisions CrowdSec par LAPI, et lecture des événements Suricata par fichier EVE JSON ou syslog.
+
+Les routes et réponses exactes sont décrites dans [API_CONTRACTS.md](./API_CONTRACTS.md). Les calculs des mesures sont détaillés dans [METRICS_COLLECTION.md](./METRICS_COLLECTION.md).
+
+### Modes de déploiement et différences
+
+MonoOps peut être installé nativement avec systemd ou avec Docker Compose. Les deux modes supervisent la machine hôte et ses conteneurs Docker, mais ne proposent pas exactement les mêmes fonctions.
+
+| Fonction | Installation native | Docker Compose |
+|---|---|---|
+| Métriques système et Docker, alertes, notifications | Oui | Oui |
+| Journaux système et tâches planifiées | Oui | Oui |
+| Consultation des services systemd | Oui | Avec `compose.systemd.yaml` |
+| Actions sur les conteneurs | Optionnelles, désactivées par défaut | Optionnelles, désactivées par défaut |
+| Sources CrowdSec et Suricata | Oui | Oui |
+| Sauvegardes restic et restaurations | Oui | Non disponibles |
+| Analyse des vulnérabilités avec Grype | Oui | Non disponible |
+| Actions sur les services et maintenance systemd | Selon configuration et règles polkit | Non disponibles |
+| Installation de mise à jour depuis l'interface | Oui | Non ; la version est annoncée, la mise à jour se fait sur l'hôte |
+
+### Limites et validations à connaître
+
+- **Une seule machine supervisée** : le Manager collecte les métriques de l'hôte qui l'exécute. Il n'existe pas d'agent distant ni de supervision multi-hôtes. Les sources CrowdSec et Suricata peuvent être distantes, mais seules leurs données de sécurité sont lues.
+- **Docker Compose** : les fonctions qui reposent sur les unités systemd fournies (sauvegardes, vulnérabilités, maintenance et actions sur les services) ne sont pas disponibles dans ce mode.
+- **OPNsense et syslog Suricata** : le chemin de réception syslog est implémenté et documenté, mais il n'a pas encore été validé sur un vrai pare-feu OPNsense. Voir [SECURITY_MODULE.md, compatibilité](./SECURITY_MODULE.md#8-compatibilité).
+- **Collecteur HTTP distant Suricata** : prévu, mais non livré.
+- **Environnements non validés** : Docker rootless, Podman et les hôtes avec SELinux actif n'ont pas été essayés.
+- **Anciennes bases PostgreSQL** : le passage à SQLite n'effectue pas de migration des données PostgreSQL existantes.
+- **Sécurité** : MonoOps ne bloque, ne débannit et ne modifie aucun réglage CrowdSec ou Suricata. Il n'effectue pas de corrélation d'incidents et ne remplace pas les outils de sécurité sources.
+
+Les fonctions optionnelles et leurs prérequis sont détaillés dans le [README](../README.md#modules-optionnels) et dans le guide du [module Sécurité](./SECURITY_MODULE.md). Une fonction non disponible dans un mode de déploiement ne doit pas être considérée comme active simplement parce que son écran existe.
 
 ## 7. Décisions produit
 
